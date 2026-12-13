@@ -1,0 +1,263 @@
+import { AllowanceRate } from './allowanceRates';
+
+export interface CalculationLine {
+  startDate: string; // DD-MM-YY
+  endDate: string; // DD-MM-YY
+  description: string;
+  isFullMonth: boolean;
+  daysCount?: number;
+  fullMonthsCount?: number;
+  rate: number;
+  divisor?: number;
+  calculatedAmount: number;
+  formattedAmount: string;
+}
+
+export interface CalculationResult {
+  penLines: CalculationLine[];
+  penSubtotal: string;
+  allowanceLines: CalculationLine[];
+  allowanceSubtotal: string;
+  grandTotal: string;
+}
+
+function getDaysInMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+function parseDate(dateStr: string): Date {
+  const parts = dateStr.trim().split(/[-/]/);
+  if (parts.length !== 3) throw new Error('ရက်စွဲပုံစံ မမှန်ပါ။');
+
+  let year: number;
+  let month: number;
+  let day: number;
+
+  if (parts[0].length === 4) {
+    year = Number(parts[0]);
+    month = Number(parts[1]);
+    day = Number(parts[2]);
+  } else {
+    day = Number(parts[0]);
+    month = Number(parts[1]);
+    year = Number(parts[2]);
+    if (year < 100) year += 2000;
+  }
+
+  const date = new Date(year, month - 1, day);
+  if (
+    !Number.isFinite(year) ||
+    !Number.isFinite(month) ||
+    !Number.isFinite(day) ||
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    throw new Error('ရက်စွဲ မမှန်ပါ။');
+  }
+  return date;
+}
+
+function parseEffectiveDate(isoDate: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    throw new Error('Settings ထဲရှိ ထောက်ပံ့ကြေးအကျုံးဝင်ရက်စွဲ မမှန်ပါ။');
+  }
+  return parseDate(isoDate);
+}
+
+function formatDateShort(date: Date): string {
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = String(date.getFullYear()).slice(-2);
+  return `${day}-${month}-${year}`;
+}
+
+function formatAmount(amount: number): string {
+  return Math.round(amount).toLocaleString('en-US');
+}
+
+function daysInclusive(startDate: Date, endDate: Date): number {
+  const startUtc = Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  const endUtc = Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+  return Math.round((endUtc - startUtc) / 86_400_000) + 1;
+}
+
+function addDays(date: Date, count: number): Date {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  result.setDate(result.getDate() + count);
+  return result;
+}
+
+function dateOnlyCompare(left: Date, right: Date): number {
+  return left.getTime() - right.getTime();
+}
+
+export function calculateArrears(
+  startDateStr: string,
+  endDateStr: string,
+  monthlyPenRate: number,
+  allowanceRates: AllowanceRate[],
+): CalculationResult {
+  const startDate = parseDate(startDateStr);
+  const endDate = parseDate(endDateStr);
+
+  if (endDate < startDate) {
+    throw new Error('အဆုံးရက်စွဲသည် စတင်ရက်စွဲထက် စောနေပါသည်။');
+  }
+  if (!Number.isFinite(monthlyPenRate) || monthlyPenRate < 0) {
+    throw new Error('ပင်စင် / လစာနှုန်းထား မမှန်ပါ။');
+  }
+
+  const partialDivisor = getDaysInMonth(endDate.getFullYear(), endDate.getMonth());
+  const penLines = calculateLinesForRate(startDate, endDate, monthlyPenRate, partialDivisor);
+  const allowanceLines = calculateAllowanceLines(
+    startDate,
+    endDate,
+    allowanceRates,
+    partialDivisor,
+  );
+
+  const penSubtotalNum = penLines.reduce((sum, line) => sum + line.calculatedAmount, 0);
+  const allowanceSubtotalNum = allowanceLines.reduce((sum, line) => sum + line.calculatedAmount, 0);
+  const grandTotalNum = penSubtotalNum + allowanceSubtotalNum;
+
+  return {
+    penLines,
+    penSubtotal: formatAmount(penSubtotalNum),
+    allowanceLines,
+    allowanceSubtotal: formatAmount(allowanceSubtotalNum),
+    grandTotal: formatAmount(grandTotalNum),
+  };
+}
+
+function calculateAllowanceLines(
+  startDate: Date,
+  endDate: Date,
+  allowanceRates: AllowanceRate[],
+  partialDivisor: number,
+): CalculationLine[] {
+  if (!allowanceRates.length) {
+    throw new Error('ဆက်တင်များတွင် ထောက်ပံ့ကြေးအကျုံးဝင်ရက်စွဲနှင့် နှုန်းထားကို အရင်ထည့်ပါ။');
+  }
+
+  const sortedRates = allowanceRates
+    .map((rate) => ({
+      ...rate,
+      effectiveDateValue: parseEffectiveDate(rate.effectiveDate),
+    }))
+    .sort((left, right) => dateOnlyCompare(left.effectiveDateValue, right.effectiveDateValue));
+
+  for (let index = 0; index < sortedRates.length; index += 1) {
+    if (!Number.isFinite(sortedRates[index].monthlyRate) || sortedRates[index].monthlyRate < 0) {
+      throw new Error('Settings ထဲရှိ ထောက်ပံ့ကြေးနှုန်းထား မမှန်ပါ။');
+    }
+    if (
+      index > 0 &&
+      dateOnlyCompare(sortedRates[index - 1].effectiveDateValue, sortedRates[index].effectiveDateValue) === 0
+    ) {
+      throw new Error('ထောက်ပံ့ကြေးအတွက် အကျုံးဝင်ရက်စွဲ ထပ်နေပါသည်။ Settings တွင် စစ်ဆေးပါ။');
+    }
+  }
+
+  let activeIndex = -1;
+  sortedRates.forEach((rate, index) => {
+    if (dateOnlyCompare(rate.effectiveDateValue, startDate) <= 0) activeIndex = index;
+  });
+  if (activeIndex < 0) {
+    throw new Error('တွက်မည့်ကာလအစရက်အတွက် ထောက်ပံ့ကြေးနှုန်းထား မရှိပါ။ Settings တွင် အရင်ရက်စွဲနှုန်းထား ထည့်ပါ။');
+  }
+
+  const lines: CalculationLine[] = [];
+  let segmentStart = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+
+  while (segmentStart <= endDate) {
+    const activeRate = sortedRates[activeIndex];
+    const nextRate = sortedRates[activeIndex + 1];
+    const segmentEnd =
+      nextRate && nextRate.effectiveDateValue <= endDate
+        ? addDays(nextRate.effectiveDateValue, -1)
+        : endDate;
+
+    lines.push(
+      ...calculateLinesForRate(segmentStart, segmentEnd, activeRate.monthlyRate, partialDivisor),
+    );
+
+    if (!nextRate || nextRate.effectiveDateValue > endDate) break;
+    activeIndex += 1;
+    segmentStart = new Date(
+      nextRate.effectiveDateValue.getFullYear(),
+      nextRate.effectiveDateValue.getMonth(),
+      nextRate.effectiveDateValue.getDate(),
+    );
+  }
+
+  return lines;
+}
+
+function calculateLinesForRate(
+  startDate: Date,
+  endDate: Date,
+  monthlyRate: number,
+  partialDivisor: number,
+): CalculationLine[] {
+  const lines: CalculationLine[] = [];
+  let current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+
+  const addPartialLine = (lineStart: Date, lineEnd: Date) => {
+    const daysCount = daysInclusive(lineStart, lineEnd);
+    const amount = Math.round((daysCount * monthlyRate) / partialDivisor);
+    lines.push({
+      startDate: formatDateShort(lineStart),
+      endDate: formatDateShort(lineEnd),
+      description: `${daysCount} ရက်`,
+      isFullMonth: false,
+      daysCount,
+      rate: monthlyRate,
+      divisor: partialDivisor,
+      calculatedAmount: amount,
+      formattedAmount: formatAmount(amount),
+    });
+  };
+
+  if (current.getDate() > 1) {
+    const monthEnd = new Date(
+      current.getFullYear(),
+      current.getMonth(),
+      getDaysInMonth(current.getFullYear(), current.getMonth()),
+    );
+    const partialEnd = monthEnd < endDate ? monthEnd : endDate;
+    addPartialLine(current, partialEnd);
+    current = addDays(partialEnd, 1);
+  }
+
+  const fullMonthStart = new Date(current.getFullYear(), current.getMonth(), current.getDate());
+  let fullMonthCount = 0;
+  while (current <= endDate) {
+    const monthEnd = new Date(
+      current.getFullYear(),
+      current.getMonth(),
+      getDaysInMonth(current.getFullYear(), current.getMonth()),
+    );
+    if (current.getDate() !== 1 || monthEnd > endDate) break;
+    fullMonthCount += 1;
+    current = new Date(current.getFullYear(), current.getMonth() + 1, 1);
+  }
+
+  if (fullMonthCount > 0) {
+    const fullMonthEnd = new Date(current.getFullYear(), current.getMonth(), 0);
+    const amount = Math.round(fullMonthCount * monthlyRate);
+    lines.push({
+      startDate: formatDateShort(fullMonthStart),
+      endDate: formatDateShort(fullMonthEnd),
+      description: `${fullMonthCount} လ`,
+      isFullMonth: true,
+      fullMonthsCount: fullMonthCount,
+      rate: monthlyRate,
+      calculatedAmount: amount,
+      formattedAmount: formatAmount(amount),
+    });
+  }
+
+  if (current <= endDate) addPartialLine(current, endDate);
+  return lines;
+}

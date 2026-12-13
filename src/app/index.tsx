@@ -1,98 +1,616 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import { calculateArrears } from '@/utils/calculationEngine';
+import type { CalculationResult } from '@/utils/calculationEngine';
+import { ALLOWANCE_RATES_STORAGE_KEY } from '@/utils/allowanceRates';
+import type { AllowanceRate } from '@/utils/allowanceRates';
+import { generateAndSharePdf } from '@/utils/pdfGenerator';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function CalculatorScreen() {
+  const [startDate, setStartDate] = useState('d-m-yyyy');
+  const [endDate, setEndDate] = useState('d-m-yyyy');
+  const [penRate, setPenRate] = useState('');
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  // Additional PDF information
+  const [rankAndName, setRankAndName] = useState('');
+  const [applicationType, setApplicationType] = useState<'လစာကျန်' | 'နှစ်လွန်'>('လစာကျန်');
+
+  // Picker states
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const [showEndPicker, setShowEndPicker] = useState(false);
+  const [isPdfActionRunning, setIsPdfActionRunning] = useState(false);
+  const [pdfActionStatus, setPdfActionStatus] = useState('');
+  const pdfActionLock = useRef(false);
+
+  const parseDateToObj = (dateStr: string): Date => {
+    try {
+      const parts = dateStr.trim().split(/[-/]/);
+      if (parts.length === 3) {
+        const day = parseInt(parts[0], 10);
+        const month = parseInt(parts[1], 10) - 1;
+        let year = parseInt(parts[2], 10);
+        if (year < 100) year += 2000;
+        return new Date(year, month, day);
+      }
+    } catch {}
+    return new Date(2026, 1, 1);
+  };
+
+  const formatDateToString = (date: Date): string => {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = String(date.getFullYear()).slice(-2);
+    return `${day}-${month}-${year}`;
+  };
+
+  const [startDateObj, setStartDateObj] = useState<Date>(() => parseDateToObj('01-02-26'));
+  const [endDateObj, setEndDateObj] = useState<Date>(() => parseDateToObj('22-08-26'));
+
+  const [result, setResult] = useState<CalculationResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCalculate = async () => {
+    setError(null);
+    try {
+      if (!penRate.trim()) throw new Error('ပင်စင် / လစာနှုန်းထားကို ထည့်ပါ။');
+      const pRate = Number(penRate.replace(/,/g, '').trim());
+      const storedRates = await AsyncStorage.getItem(ALLOWANCE_RATES_STORAGE_KEY);
+      const allowanceRates: AllowanceRate[] = storedRates ? JSON.parse(storedRates) : [];
+      const calcResult = calculateArrears(startDate, endDate, pRate, allowanceRates);
+      setResult(calcResult);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'တွက်ချက်မှုတွင် အမှားရှိနေပါသည်။');
+      setResult(null);
+    }
+  };
+
+  const runPdfAction = async (mode: 'share' | 'print') => {
+    if (!result) {
+      Alert.alert('သတိပေးချက်', 'ကျေးဇူးပြု၍ ဦးစွာ တွက်ချက်ပါ။');
+      return;
+    }
+    if (pdfActionLock.current) return;
+
+    pdfActionLock.current = true;
+    setIsPdfActionRunning(true);
+    setPdfActionStatus(mode === 'share' ? 'စာရွက်ကို ဖန်တီးနေသည်…' : 'ပုံနှိပ်စာရွက်ကို ဖွင့်နေသည်…');
+    try {
+      await generateAndSharePdf(
+        { startDate, endDate, rankAndName, applicationType, result },
+        mode,
+        () => setPdfActionStatus('PDF အသင့်ဖြစ်ပါပြီ။ မျှဝေမည့် app ကိုရွေးပါ။'),
+      );
+    } catch (e: any) {
+      const action = mode === 'share' ? 'PDF မျှဝေရာတွင်' : 'ပုံနှိပ်ရာတွင်';
+      Alert.alert('မှားယွင်းမှု', `${action} အမှားရှိပါသည်: ${e.message}`);
+    } finally {
+      pdfActionLock.current = false;
+      setIsPdfActionRunning(false);
+      setPdfActionStatus('');
+    }
+  };
+
+  const handleExportPdf = () => runPdfAction('share');
+  const handlePrintPdf = () => runPdfAction('print');
+
+  const onStartDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    setShowStartPicker(Platform.OS === 'ios');
+    if (selectedDate) {
+      setStartDateObj(selectedDate);
+      const formatted = formatDateToString(selectedDate);
+      setStartDate(formatted);
+    }
+  };
+
+  const onEndDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    setShowEndPicker(Platform.OS === 'ios');
+    if (selectedDate) {
+      setEndDateObj(selectedDate);
+      const formatted = formatDateToString(selectedDate);
+      setEndDate(formatted);
+    }
+  };
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>ပင်စင်နှင့်လစာကျန် တွက်ချက်ရန်</Text>
+          <Text style={styles.headerSubtitle}>ပင်စင်အထောက်အကူ (Pension Helper)</Text>
+        </View>
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Input Card */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>တွက်ချက်မည့် ရက်စွဲနှင့်နှုန်းထားများ</Text>
+            <Text style={styles.rateHint}>ထောက်ပံ့ကြေးနှုန်းထားကို Settings တွင် အကျုံးဝင်ရက်စွဲအလိုက် ထည့်သွင်းပါ။</Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+            <View style={styles.rowInputs}>
+              {/* Start Date Picker Button */}
+              <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
+                <Text style={styles.label}>မှ</Text>
+                <TouchableOpacity
+                  style={styles.datePickerButton}
+                  onPress={() => setShowStartPicker(true)}
+                >
+                  <View style={styles.iconContainer}>
+                    <Ionicons name="calendar-outline" size={18} color="#1B5E20" />
+                  </View>
+                  <Text style={styles.datePickerButtonText}>{startDate}</Text>
+                </TouchableOpacity>
+              </View>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+              {/* End Date Picker Button */}
+              <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
+                <Text style={styles.label}>ထိ</Text>
+                <TouchableOpacity
+                  style={styles.datePickerButton}
+                  onPress={() => setShowEndPicker(true)}
+                >
+                  <View style={styles.iconContainer}>
+                    <Ionicons name="calendar-outline" size={18} color="#1B5E20" />
+                  </View>
+                  <Text style={styles.datePickerButtonText}>{endDate}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+            {showStartPicker && (
+              <DateTimePicker
+                value={startDateObj}
+                mode="date"
+                display="default"
+                onChange={onStartDateChange}
+              />
+            )}
+
+            {showEndPicker && (
+              <DateTimePicker
+                value={endDateObj}
+                mode="date"
+                display="default"
+                onChange={onEndDateChange}
+              />
+            )}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>အဆင့် / အမည်</Text>
+              <TextInput
+                style={styles.input}
+                value={rankAndName}
+                onChangeText={setRankAndName}
+                placeholder="အဆင့်နှင့်အမည်"
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>လျှောက်ထားသည့်အမျိုးအစား</Text>
+              <View style={styles.applicationTypeRow}>
+                {(['လစာကျန်', 'နှစ်လွန်'] as const).map((type) => (
+                  <TouchableOpacity
+                    key={type}
+                    style={[
+                      styles.applicationTypeOption,
+                      applicationType === type && styles.applicationTypeOptionSelected,
+                    ]}
+                    onPress={() => setApplicationType(type)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: applicationType === type }}
+                  >
+                    <Text
+                      style={[
+                        styles.applicationTypeText,
+                        applicationType === type && styles.applicationTypeTextSelected,
+                      ]}
+                    >
+                      {type}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>တစ်လချင်း ပင်စင် / လစာနှုန်း</Text>
+              <TextInput
+                style={styles.input}
+                value={penRate}
+                onChangeText={setPenRate}
+                keyboardType="numeric"
+                placeholder="51000"
+              />
+            </View>
+
+            <TouchableOpacity style={styles.button} onPress={handleCalculate}>
+              <Text style={styles.buttonText}>တွက်ချက်မည်</Text>
+            </TouchableOpacity>
+
+            {error && <Text style={styles.errorText}>{error}</Text>}
+          </View>
+
+          {/* Clean Official Calculation Sheet Preview */}
+          {result && (
+            <View style={styles.sheetContainer}>
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>{applicationType} လျှောက်ထားခြင်း</Text>
+                <Text style={styles.periodText}>
+                  {startDate} မှ {endDate} အထိ
+                </Text>
+              </View>
+
+              {/* Salary / Pension Section */}
+              <View style={styles.sectionBox}>
+                <Text style={styles.sectionHeaderTitle}>၁။ ပင်စင် / လစာ</Text>
+                {result.penLines.map((line, idx) => (
+                  <View key={idx} style={styles.calcRow}>
+                    <View style={styles.calcRowLeft}>
+                      <Text style={styles.dateRangeText}>{line.startDate} မှ {line.endDate} ထိ</Text>
+                      <Text style={styles.formulaText}>
+                        {line.isFullMonth
+                          ? `${line.description} × ${line.rate.toLocaleString()}`
+                          : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`}
+                      </Text>
+                    </View>
+                    <Text style={styles.calcRowAmount}>{line.formattedAmount}</Text>
+                  </View>
+                ))}
+                <View style={styles.subtotalRow}>
+                  <Text style={styles.subtotalLabel}>ပင်စင် စုစုပေါင်း</Text>
+                  <Text style={styles.subtotalValue}>{result.penSubtotal}</Text>
+                </View>
+              </View>
+
+              {/* Allowance Section */}
+              <View style={styles.sectionBox}>
+                <Text style={styles.sectionHeaderTitle}>၂။ ထောက်ပံ့ကြေး</Text>
+                {result.allowanceLines.map((line, idx) => (
+                  <View key={idx} style={styles.calcRow}>
+                    <View style={styles.calcRowLeft}>
+                      <Text style={styles.dateRangeText}>{line.startDate} မှ {line.endDate} ထိ</Text>
+                      <Text style={styles.formulaText}>
+                        {line.isFullMonth
+                          ? `${line.description} × ${line.rate.toLocaleString()}`
+                          : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`}
+                      </Text>
+                    </View>
+                    <Text style={styles.calcRowAmount}>{line.formattedAmount}</Text>
+                  </View>
+                ))}
+                <View style={styles.subtotalRow}>
+                  <Text style={styles.subtotalLabel}>ထောက်ပံ့ကြေး စုစုပေါင်း</Text>
+                  <Text style={styles.subtotalValue}>{result.allowanceSubtotal}</Text>
+                </View>
+              </View>
+
+              {/* Grand Total Box */}
+              <View style={styles.grandTotalBox}>
+                <Text style={styles.grandTotalLabel}>စုစုပေါင်း</Text>
+                <Text style={styles.grandTotalValue}>{result.grandTotal}</Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.pdfButton}
+                onPress={handleExportPdf}
+                disabled={isPdfActionRunning}
+              >
+                <Ionicons name="share-outline" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+                <Text style={styles.pdfButtonText}>
+                  {isPdfActionRunning ? pdfActionStatus : 'PDF ထုတ်ပြီး မျှဝေရန်'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.printButton}
+                onPress={handlePrintPdf}
+                disabled={isPdfActionRunning}
+              >
+                <Ionicons name="print-outline" size={20} color="#1B5E20" style={{ marginRight: 8 }} />
+                <Text style={styles.printButtonText}>ပုံနှိပ်ရန်</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: '#1B5E20',
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  container: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    backgroundColor: '#F2F4F3',
   },
-  title: {
+  header: {
+    backgroundColor: '#1B5E20',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  headerTitle: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: 'bold',
+  },
+  headerSubtitle: {
+    color: '#C8E6C9',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 40,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+    marginBottom: 12,
+  },
+  rateHint: {
+    fontSize: 12,
+    color: '#666666',
+    marginBottom: 12,
+  },
+  rowInputs: {
+    flexDirection: 'row',
+  },
+  inputGroup: {
+    marginBottom: 12,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 4,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#CCCCCC',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    backgroundColor: '#FAFAFA',
+    color: '#111111',
+  },
+  applicationTypeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  applicationTypeOption: {
+    flex: 1,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#C8E6C9',
+    borderRadius: 8,
+    backgroundColor: '#FAFAFA',
+  },
+  applicationTypeOptionSelected: {
+    borderColor: '#1B5E20',
+    backgroundColor: '#E8F5E9',
+  },
+  applicationTypeText: {
+    color: '#333333',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  applicationTypeTextSelected: {
+    color: '#1B5E20',
+    fontWeight: 'bold',
+  },
+  datePickerButton: {
+    borderWidth: 1,
+    borderColor: '#C8E6C9',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    backgroundColor: '#F1F8F5',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  iconContainer: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 6,
+    padding: 6,
+    marginRight: 8,
+  },
+  datePickerButtonText: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+  },
+  button: {
+    backgroundColor: '#1B5E20',
+    borderRadius: 8,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: 'bold',
+  },
+  errorText: {
+    color: '#D32F2F',
+    marginTop: 8,
+    fontSize: 13,
     textAlign: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
+  sheetContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#D0D7DE',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  sheetHeader: {
+    alignItems: 'center',
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#1B5E20',
+    paddingBottom: 10,
+    marginBottom: 14,
   },
+  sheetTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+  },
+  periodText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#444444',
+    marginTop: 4,
+  },
+  sectionBox: {
+    backgroundColor: '#FAFBFA',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E1E4E8',
+  },
+  sectionHeaderTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+    marginBottom: 8,
+  },
+  calcRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  calcRowLeft: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  dateRangeText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#222222',
+  },
+  formulaText: {
+    fontSize: 12,
+    color: '#555555',
+    marginTop: 2,
+  },
+  calcRowAmount: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+    textAlign: 'right',
+  },
+  subtotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    paddingTop: 6,
+  },
+  subtotalLabel: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#333333',
+  },
+  subtotalValue: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+  },
+  grandTotalBox: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 8,
+    padding: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#A5D6A7',
+    marginTop: 12,
+  },
+  grandTotalLabel: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+  },
+  grandTotalValue: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+  },
+  pdfButton: {
+    backgroundColor: '#0D47A1',
+    borderRadius: 8,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+  },
+  pdfButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  printButton: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#A5D6A7',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  printButtonText: {
+    color: '#1B5E20',
+    fontSize: 16,
+    fontWeight: 'bold',
+  }
 });

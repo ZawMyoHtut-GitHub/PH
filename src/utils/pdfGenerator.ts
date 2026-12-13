@@ -1,0 +1,294 @@
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
+import { CalculationResult } from './calculationEngine';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const STORAGE_KEY = 'PENSION_HELPER_SIGNATORIES';
+let isPdfActionInProgress = false;
+
+function decodeBase64(base64: string): Uint8Array {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  const bytes = new Uint8Array(Math.floor((base64.length * 3) / 4) - padding);
+  let accumulator = 0;
+  let bitCount = 0;
+  let byteIndex = 0;
+
+  for (const character of base64) {
+    if (character === '=') break;
+    const value = alphabet.indexOf(character);
+    if (value < 0) continue;
+
+    accumulator = (accumulator << 6) | value;
+    bitCount += 6;
+    if (bitCount >= 8) {
+      bitCount -= 8;
+      bytes[byteIndex++] = (accumulator >> bitCount) & 0xff;
+      accumulator &= (1 << bitCount) - 1;
+    }
+  }
+
+  return byteIndex === bytes.length ? bytes : bytes.slice(0, byteIndex);
+}
+
+interface Signatory {
+  id: string;
+  name: string;
+}
+
+interface PdfOptions {
+  startDate: string;
+  endDate: string;
+  rankAndName: string;
+  applicationType: 'လစာကျန်' | 'နှစ်လွန်';
+  result: CalculationResult;
+}
+
+function createPdfFileName(rankAndName: string): string {
+  const safeName = rankAndName
+    .trim()
+    .replace(/[\/\\:*?"<>|\u0000-\u001F]/g, '_')
+    .replace(/\s+/g, '_') || 'အမည်မသိ';
+  const now = new Date();
+  const timestamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+    '-',
+    String(now.getHours()).padStart(2, '0'),
+    String(now.getMinutes()).padStart(2, '0'),
+    String(now.getSeconds()).padStart(2, '0'),
+    String(now.getMilliseconds()).padStart(3, '0'),
+  ].join('');
+  return `${safeName}-${timestamp}.pdf`;
+}
+
+export async function generateAndSharePdf(
+  options: PdfOptions,
+  mode: 'share' | 'print' = 'share',
+  onShareReady?: () => void,
+) {
+  if (isPdfActionInProgress) return;
+
+  isPdfActionInProgress = true;
+  try {
+    await performPdfOperation(options, mode, onShareReady);
+  } finally {
+    isPdfActionInProgress = false;
+  }
+}
+
+async function performPdfOperation(
+  options: PdfOptions,
+  mode: 'share' | 'print',
+  onShareReady?: () => void,
+) {
+  const { startDate, endDate, rankAndName, applicationType, result } = options;
+
+  // Load signatories from storage if available
+  let signatories: Signatory[] = [
+    { id: '1', name: 'ဦးစိစစ်' },
+    { id: '2', name: 'ဦးစစ်ဆေး' },
+    { id: '3', name: 'ဦးအတည်ပြု' },
+  ];
+  try {
+    const stored = await AsyncStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      signatories = JSON.parse(stored);
+    }
+  } catch (e) {
+    console.error('Failed to load signatories for PDF', e);
+  }
+
+  const now = new Date();
+  const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+  const currentYear = now.getFullYear();
+  const dateLine = `ရက်စွဲ  - &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-${currentMonth}-${currentYear}`;
+
+  const renderTableRows = (lines: typeof result.penLines) => {
+    return lines
+      .map(
+        (line) => `
+      <tr>
+        <td style="width: 40%; text-align: left; padding: 4px 0;">• ${line.startDate} မှ ${line.endDate} ထိ</td>
+        <td style="width: 40%; text-align: right; padding: 4px 0; padding-right: 12px; white-space: nowrap;">${line.isFullMonth ? `${line.description} × ${line.rate.toLocaleString()}` : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`} =</td>
+        <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${line.formattedAmount} ကျပ်</td>
+      </tr>
+    `
+      )
+      .join('');
+  };
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8">
+        <style>
+          body {
+            font-family: 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
+            font-size: 14px;
+            color: #000;
+            padding: 40px;
+            line-height: 1.6;
+            position: relative;
+            min-height: 100vh;
+            box-sizing: border-box;
+          }
+          .header-right {
+            text-align: right;
+            font-weight: bold;
+            margin-bottom: 20px;
+          }
+          .title-line {
+            font-weight: bold;
+            font-size: 16px;
+            margin-bottom: 15px;
+          }
+          .info-section {
+            margin-bottom: 20px;
+          }
+          .info-row {
+            margin-bottom: 4px;
+          }
+          .period-bold {
+            font-weight: bold;
+            font-size: 15px;
+            margin: 15px 0;
+            text-decoration: underline;
+          }
+          .section-heading {
+            font-weight: bold;
+            margin-top: 15px;
+            margin-bottom: 5px;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-left: 10px;
+          }
+          .subtotal-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+            border-top: 1px solid #000;
+            font-weight: bold;
+            padding-top: 4px;
+            margin-left: 10px;
+          }
+          .grand-total-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+            border-top: 2px solid #000;
+            border-bottom: 2px solid #000;
+            font-weight: bold;
+            font-size: 16px;
+            padding: 8px 0;
+            margin-left: 10px;
+          }
+          .signatories-container {
+            position: absolute;
+            bottom: 40px;
+            left: 40px;
+            right: 40px;
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+            font-size: 13px;
+          }
+          .signatory-box {
+            width: 22%;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header-right">${dateLine}</div>
+
+        <div class="title-line">${rankAndName || ''} ၏ ${applicationType} လျှောက်ထားခြင်း</div>
+
+
+
+        <div class="period-bold">
+          ${startDate} ရက်နေ့မှ ${endDate} ရက်နေ့အထိ
+        </div>
+
+        <div class="section-heading">၁။ ပင်စင် / လစာ</div>
+        <table>
+          ${renderTableRows(result.penLines)}
+        </table>
+        <table class="subtotal-table">
+          <tr>
+            <td style="width: 40%; text-align: left; padding: 4px 0;">ပင်စင် စုစုပေါင်း</td>
+            <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
+            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.penSubtotal} ကျပ်</td>
+          </tr>
+        </table>
+
+        <div class="section-heading" style="margin-top: 20px;">၂။ ထောက်ပံ့ကြေး</div>
+        <table>
+          ${renderTableRows(result.allowanceLines)}
+        </table>
+        <table class="subtotal-table">
+          <tr>
+            <td style="width: 40%; text-align: left; padding: 4px 0;">ထောက်ပံ့ကြေး စုစုပေါင်း</td>
+            <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
+            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.allowanceSubtotal} ကျပ်</td>
+          </tr>
+        </table>
+
+        <table class="grand-total-table">
+          <tr>
+            <td style="width: 40%; text-align: left; padding: 6px 0;">စုစုပေါင်း ခွင့်ပြုငွေ</td>
+            <td style="width: 40%; text-align: right; padding: 6px 0;"></td>
+            <td style="width: 20%; text-align: right; padding: 6px 0;">${result.grandTotal} ကျပ်</td>
+          </tr>
+        </table>
+
+        <div class="signatories-container">
+          ${signatories
+            .map(
+              (sig) => `
+            <div class="signatory-box">
+              <br><br><br>
+              <div>${sig.name || 'အမည်'}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </body>
+    </html>
+  `;
+
+  try {
+    if (mode === 'print') {
+      await Print.printAsync({ html: htmlContent });
+      return;
+    }
+
+    if (!(await Sharing.isAvailableAsync())) {
+      throw new Error('ဤစက်တွင် ဖိုင်မျှဝေခြင်းကို မရရှိနိုင်ပါ။');
+    }
+
+    const generatedPdf = await Print.printToFileAsync({ html: htmlContent, base64: true });
+    if (!generatedPdf.base64) {
+      throw new Error('PDF ဖိုင်အချက်အလက်ကို မရရှိပါ။');
+    }
+
+    const shareablePdf = new File(Paths.cache, createPdfFileName(rankAndName));
+    shareablePdf.create();
+    await shareablePdf.write(decodeBase64(generatedPdf.base64));
+
+    onShareReady?.();
+    await Sharing.shareAsync(shareablePdf.uri, {
+      mimeType: 'application/pdf',
+      dialogTitle: 'PDF ကို မျှဝေရန်',
+      UTI: '.pdf',
+    });
+  } catch (error) {
+    console.error('PDF export error:', error);
+    throw error;
+  }
+}
