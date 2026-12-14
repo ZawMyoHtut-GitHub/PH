@@ -102,8 +102,10 @@ async function performPdfOperation(
   }
 
   const now = new Date();
-  const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
-  const currentYear = now.getFullYear();
+  const toMyanmarDigits = (value: string | number) =>
+    String(value).replace(/[0-9]/g, (digit) => '၀၁၂၃၄၅၆၇၈၉'[Number(digit)]);
+  const currentMonth = toMyanmarDigits(String(now.getMonth() + 1).padStart(2, '0'));
+  const currentYear = toMyanmarDigits(now.getFullYear());
   const dateLine = `ရက်စွဲ  - &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-${currentMonth}-${currentYear}`;
 
   const renderTableRows = (lines: typeof result.penLines) => {
@@ -113,7 +115,7 @@ async function performPdfOperation(
       <tr>
         <td style="width: 40%; text-align: left; padding: 4px 0;">• ${line.startDate} မှ ${line.endDate} ထိ</td>
         <td style="width: 40%; text-align: right; padding: 4px 0; padding-right: 12px; white-space: nowrap;">${line.isFullMonth ? `${line.description} × ${line.rate.toLocaleString()}` : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`} =</td>
-        <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${line.formattedAmount} ကျပ်</td>
+        <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${line.formattedAmount}</td>
       </tr>
     `
       )
@@ -222,7 +224,7 @@ async function performPdfOperation(
           <tr>
             <td style="width: 40%; text-align: left; padding: 4px 0;">ပင်စင် စုစုပေါင်း</td>
             <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
-            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.penSubtotal} ကျပ်</td>
+            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.penSubtotal}</td>
           </tr>
         </table>
 
@@ -234,7 +236,7 @@ async function performPdfOperation(
           <tr>
             <td style="width: 40%; text-align: left; padding: 4px 0;">ထောက်ပံ့ကြေး စုစုပေါင်း</td>
             <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
-            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.allowanceSubtotal} ကျပ်</td>
+            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.allowanceSubtotal}</td>
           </tr>
         </table>
 
@@ -242,7 +244,7 @@ async function performPdfOperation(
           <tr>
             <td style="width: 40%; text-align: left; padding: 6px 0;">စုစုပေါင်း ခွင့်ပြုငွေ</td>
             <td style="width: 40%; text-align: right; padding: 6px 0;"></td>
-            <td style="width: 20%; text-align: right; padding: 6px 0;">${result.grandTotal} ကျပ်</td>
+            <td style="width: 20%; text-align: right; padding: 6px 0;">${result.grandTotal}</td>
           </tr>
         </table>
 

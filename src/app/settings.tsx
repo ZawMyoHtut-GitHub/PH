@@ -9,6 +9,7 @@ import {
   Alert,
   Modal,
   Platform,
+  Linking,
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -160,6 +161,14 @@ export default function SettingsScreen() {
     saveSignatories(updated);
   };
 
+  const openContact = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('ဖွင့်၍မရပါ', 'သက်ဆိုင်ရာ app ကို ဖွင့်၍မရပါ။');
+    }
+  };
+
   const moveSignatory = (index: number, direction: 'up' | 'down') => {
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= signatories.length) return;
@@ -174,15 +183,15 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>ဆက်တင်များ (Settings)</Text>
-        <Text style={styles.headerSubtitle}>အက်ပ်ဆိုင်ရာ အထွေထွေ ဆက်တင်များ</Text>
+        <Text style={styles.headerSubtitle}>အထွေထွေ ဆက်တင်များ</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* App Settings Hub Card */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>⚙️ အဓိက ဆက်တင်များ</Text>
+          <Text style={styles.sectionTitle}><Ionicons name="settings-outline" size={18} color="#1B5E20" /> ဆက်တင်များ</Text>
           <Text style={styles.noticeText}>
-            PDF စာရွက်စာတမ်းနှင့် အက်ပ်အသုံးပြုမှုဆိုင်ရာ အချက်အလက်များကို ဤနေရာတွင် စီစဉ်နိုင်ပါသည်။
+            အက်ပ်အသုံးပြုမှုဆိုင်ရာ အချက်အလက်များကို ဤနေရာတွင် စီစဉ်နိုင်ပါသည်။
           </Text>
 
           {/* Signatory Feature Button */}
@@ -222,12 +231,43 @@ export default function SettingsScreen() {
 
         {/* About App Card */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>ℹ️ အကြောင်းအရာ</Text>
+          <Text style={styles.sectionTitle}><Ionicons name="information-circle-outline" size={18} color="#1B5E20" /> အကြောင်းအရာ</Text>
           <Text style={styles.aboutText}>ပင်စင်အထောက်အကူ (Pension Helper)</Text>
           <Text style={styles.aboutVersion}>ဗားရှင်း 1.0.0 (Offline Mode)</Text>
           <Text style={styles.aboutDesc}>
-            ပင်စင်ဌာနဝန်ထမ်းများအတွက် လစာကျန်/ပင်စင်ကျန်များကို တိကျမြန်ဆန်စွာ တွက်ချက်ပေးပြီး PDF ပုံစံထုတ်ပေးသော အပလီကေးရှင်း ဖြစ်ပါသည်။
+            ပင်စင်နှင့်ပတ်သက်သော တွက်ချက်မှုပိုင်းဆိုင်ရာများအား တိကျမြန်ဆန်စွာ တွက်ချက်ပေးရန် ရည်ရွယ်ပြီးရေးဆွဲထားသော အပလီကေးရှင်း ဖြစ်ပါသည်။ ယခုအသုံးပြုနေသော အချက်အလက်များအား မည်သည့်ဆာဗာကိုမှပေးပို့သုံးဆွဲထားခြင်းမရှိပါ offline သက်သက်သာဖြစ်ပါသည်။
           </Text>
+        </View>
+
+        {/* Developer Information Card */}
+        <View style={[styles.card, styles.developerCard]}>
+          <Text style={styles.developerSectionTitle}>Developer Information</Text>
+          <View style={styles.developerProfile}>
+            <Text style={styles.developerName}>Zaw Myo Htut</Text>
+            <Text style={styles.developerRole}>Full Stack Developer</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.developerAction}
+            onPress={() => openContact('tel:+959797920662')}
+            accessibilityRole="link"
+            accessibilityLabel="ဖုန်းခေါ်ရန် +959797920662"
+            activeOpacity={0.7}
+          >
+            <Ionicons name="call-outline" size={17} color="#1B5E20" />
+            <Text style={styles.developerActionText}>+959797920662</Text>
+            <Ionicons name="chevron-forward" size={16} color="#7A867B" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.developerAction}
+            onPress={() => openContact('mailto:dev.zawmyohtut@gmail.com')}
+            accessibilityRole="link"
+            accessibilityLabel="Email ပို့ရန် dev.zawmyohtut@gmail.com"
+            activeOpacity={0.7}
+          >
+            <Ionicons name="mail-outline" size={17} color="#1B5E20" />
+            <Text style={styles.developerActionText}>dev.zawmyohtut@gmail.com</Text>
+            <Ionicons name="chevron-forward" size={16} color="#7A867B" />
+          </TouchableOpacity>
         </View>
       </ScrollView>
 
@@ -249,7 +289,7 @@ export default function SettingsScreen() {
           <ScrollView contentContainerStyle={styles.modalScroll}>
             {/* Add Signatory Input Card */}
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>✍️ လက်မှတ်ထိုးမည့်သူ အသစ်ထည့်ရန်</Text>
+              <Text style={styles.sectionTitle}><Ionicons name="person-add-outline" size={18} color="#1B5E20" /> လက်မှတ်ထိုးမည့်သူ အသစ်ထည့်ရန်</Text>
               <Text style={styles.noticeText}>
                 အမည်ကို ရိုက်ထည့်ပြီး “ထည့်မည်” ကို နှိပ်ပါက စာရင်းထဲသို့ ချက်ချင်းသိမ်းဆည်းသွားပါမည်။
               </Text>
@@ -270,7 +310,7 @@ export default function SettingsScreen() {
 
             {/* Signatories List Card */}
             <View style={styles.card}>
-              <Text style={styles.sectionTitle}>📋 လက်မှတ်ထိုးမည့်သူများ စာရင်း ({signatories.length} ဦး)</Text>
+              <Text style={styles.sectionTitle}><Ionicons name="list-outline" size={18} color="#1B5E20" /> လက်မှတ်ထိုးမည့်သူများ စာရင်း ({signatories.length} ဦး)</Text>
               <Text style={styles.noticeText}>
                 အပေါ်အောက် နေရာရွှေ့ရန် မြားခလုတ်များကို သုံးပါ၊ မလိုအပ်ပါက ဖျက်ပစ်နိုင်ပါသည်။
               </Text>
@@ -349,7 +389,7 @@ export default function SettingsScreen() {
                 )}
               </View>
               <View style={styles.rateInputGroup}>
-                <Text style={styles.label}>လစဉ်ထောက်ပံ့ကြေး (ကျပ်)</Text>
+                <Text style={styles.label}>လစဉ်ထောက်ပံ့ကြေး</Text>
                 <TextInput
                   style={styles.addInput}
                   value={allowanceAmountInput}
@@ -376,7 +416,7 @@ export default function SettingsScreen() {
                         {formatAllowanceEffectiveDate(rate.effectiveDate)} မှစ၍
                       </Text>
                       <Text style={styles.rateRecordAmount}>
-                        {rate.monthlyRate.toLocaleString('en-US')} ကျပ် / လ
+                        {rate.monthlyRate.toLocaleString('en-US')} / လ
                       </Text>
                       <Text style={styles.rateRecordRange}>
                         {index < allowanceRates.length - 1
@@ -504,6 +544,42 @@ const styles = StyleSheet.create({
     color: '#666666',
     marginTop: 8,
     lineHeight: 18,
+  },
+  developerCard: {
+    padding: 14,
+  },
+  developerSectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1B5E20',
+    marginBottom: 7,
+  },
+  developerProfile: {
+    marginBottom: 6,
+  },
+  developerName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#222222',
+  },
+  developerRole: {
+    fontSize: 12,
+    color: '#666666',
+    marginTop: 1,
+  },
+  developerAction: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF1EE',
+  },
+  developerActionText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1B5E20',
   },
   modalSafe: {
     flex: 1,

@@ -21,8 +21,8 @@ import type { AllowanceRate } from '@/utils/allowanceRates';
 import { generateAndSharePdf } from '@/utils/pdfGenerator';
 
 export default function CalculatorScreen() {
-  const [startDate, setStartDate] = useState('d-m-yyyy');
-  const [endDate, setEndDate] = useState('d-m-yyyy');
+  const [startDate, setStartDate] = useState('ရက်အစ');
+  const [endDate, setEndDate] = useState('ရက်အဆုံး');
   const [penRate, setPenRate] = useState('');
 
   // Additional PDF information
@@ -50,11 +50,11 @@ export default function CalculatorScreen() {
     return new Date(2026, 1, 1);
   };
 
-  const formatDateToString = (date: Date): string => {
+  const formatDateToString = (date: Date,startDayOne:boolean=false): string => {
     const day = String(date.getDate()).padStart(2, '0');
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const year = String(date.getFullYear()).slice(-2);
-    return `${day}-${month}-${year}`;
+    return startDayOne ? `01-${month}-${year}` : `${day}-${month}-${year}`;
   };
 
   const [startDateObj, setStartDateObj] = useState<Date>(() => parseDateToObj('01-02-26'));
@@ -92,7 +92,7 @@ export default function CalculatorScreen() {
       await generateAndSharePdf(
         { startDate, endDate, rankAndName, applicationType, result },
         mode,
-        () => setPdfActionStatus('PDF အသင့်ဖြစ်ပါပြီ။ မျှဝေမည့် app ကိုရွေးပါ။'),
+        () => setPdfActionStatus('loading...'),
       );
     } catch (e: any) {
       const action = mode === 'share' ? 'PDF မျှဝေရာတွင်' : 'ပုံနှိပ်ရာတွင်';
@@ -111,7 +111,7 @@ export default function CalculatorScreen() {
     setShowStartPicker(Platform.OS === 'ios');
     if (selectedDate) {
       setStartDateObj(selectedDate);
-      const formatted = formatDateToString(selectedDate);
+      const formatted = formatDateToString(selectedDate,true);
       setStartDate(formatted);
     }
   };
@@ -143,7 +143,7 @@ export default function CalculatorScreen() {
           {/* Input Card */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>တွက်ချက်မည့် ရက်စွဲနှင့်နှုန်းထားများ</Text>
-            <Text style={styles.rateHint}>ထောက်ပံ့ကြေးနှုန်းထားကို Settings တွင် အကျုံးဝင်ရက်စွဲအလိုက် ထည့်သွင်းပါ။</Text>
+            <Text style={styles.rateHint}>ထောက်ပံ့ကြေးနှုန်းထားကို Settings တွင်ထည့်ထားသော ရက်အလိုက်တွက်မည်ဖြစ်သည်။</Text>
 
             <View style={styles.rowInputs}>
               {/* Start Date Picker Button */}

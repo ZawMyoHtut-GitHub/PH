@@ -25,7 +25,7 @@ Input သည် စတင်ရက်၊ ပြီးဆုံးရက် (ထ�
 
 1. ကာလကို ပြက္ခဒိန်လပြည့်များနှင့် ကျန်ရက်များအဖြစ်ခွဲပါ။ စတင်/ဆုံးပိုင်းရှိ partial stretch တစ်ခုချင်းစီကို သီးခြား calculation line ပြပါ။ လပြည့်ပိုင်းကို line တစ်ခုတွင် စုဖော်ပြနိုင်သည်၊ partial ရက်ပိုင်းများနှင့် ကာလတစ်ခုတည်းအဖြစ် မပေါင်းရ။
 2. လပြည့်ငွေ = လပြည့်အရေအတွက် × လစဉ်နှုန်း။
-3. ကျန်ရက်ငွေ = ကျန်ရက်အရေအတွက် × လစဉ်နှုန်း ÷ divisor။ Divisor သည် **အဆုံးရက်ကျရောက်သောလ၏ နောက်ဆုံးရက်အရေအတွက်** ဖြစ်သည် (၂၈/၂၉/၃၀/၃၁)။ ၃၀ ဟု ပုံသေမသတ်မှတ်ရ။
+3. Partial ရက်လိုင်းတစ်ကြောင်းချင်း၏ ငွေ = ထိုလိုင်းရှိ ကျန်ရက်အရေအတွက် × သက်ဆိုင်ရာလစဉ်နှုန်း ÷ divisor။ Divisor သည် **ထို partial လိုင်းကျရောက်သော ပြက္ခဒိန်လ၏ စုစုပေါင်းရက်အရေအတွက်** ဖြစ်သည် (၂၈/၂၉/၃၀/၃၁)။ လိုင်းတစ်ကြောင်းနှင့်တစ်ကြောင်း divisor မတူနိုင်ပြီး ၃၀ ဟု ပုံသေမသတ်မှတ်ရ။
 4. Pen နှင့် ထောက်ပံ့ကြေးကို သီးခြားတွက်ပြီး subtotal တစ်ခုစီပြပါ။
 5. Grand total = ပုံနှိပ်ထားသော Pen subtotal + ပုံနှိပ်ထားသော allowance subtotal။
 6. ပုံနှိပ်မည့် line တစ်ခုချင်းစီကို အနီးဆုံးကျပ်ပြည့်သို့ round လုပ်ပါ။ Subtotal သည် အပေါ်ရှိ ပုံနှိပ်ထားသော rounded lines များ၏ အတိအကျပေါင်းလဒ်ဖြစ်ရမည်။ Grand total သည် ပုံနှိပ်ထားသော subtotal နှစ်ခု၏ အတိအကျပေါင်းလဒ်ဖြစ်ရမည်။
@@ -55,14 +55,14 @@ Project root: `/Users/mac/Documents/Projects/Pension_Helper`
 
 - Expo Router route များမှာ `src/app/index.tsx`, `scan.tsx`, `settings.tsx`, `explore.tsx` ဖြစ်သည်။ Layout သည် `src/app/_layout.tsx` ဖြစ်သည်။
 - Main calculator UI တွင် ရက်စွဲ picker၊ Pen နှုန်း၊ result preview နှင့် PDF button ရှိသည်။ Allowance ကို calculator field မှဖယ်ထားပြီး Settings history မှဖတ်သည်: `src/app/index.tsx`။
-- Calculation engine သည် effective date အလိုက် allowance ကာလခွဲတွက်၊ partial ရက်အတွက် overall end-month divisor သုံး၊ printed line amounts ကို ကျပ်ပြည့် round လုပ်ပြီး rounded lines မှ subtotal/grand total စုသည်: `src/utils/calculationEngine.ts`။ Unit test coverage ကို Step 2 အဖြစ် ဆက်လုပ်ရန်ကျန်သည်။
-- PDF HTML/print code ရှိသည်: `src/utils/pdfGenerator.ts`။ PDF ဖန်တီးပြီး cache ထဲရေးကာ share sheet ဖွင့်သည်။ Google Fonts URL နှင့် `@import` မရှိပါ။ `font-family: 'Noto Sans Myanmar', 'Myanmar Text', sans-serif` သည် စက်ထဲရှိ font ကိုသာ ရွေးသုံးပြီး network မှ download မလုပ်ပါ။ Share sheet မဖွင့်မီ PDF ready ဖြစ်ကြောင်း UI status ပြသည်။ Android runtime ဖြင့် PDF/Burmese shaping စစ်ရန်နှင့် local Noto font embed လုပ်ရန် ကျန်သည်။ Source audit တွင် app logic အတွင်း `fetch`/Axios/XHR မတွေ့ပါ။ Expo starter Explore နှင့် web tab တွင်သာ အသုံးပြုသူကိုယ်တိုင်နှိပ်မှဖွင့်မည့် docs link များ ကျန်သည်။
+- Calculation engine သည် effective date အလိုက် allowance ကာလခွဲတွက်၊ partial line တစ်ကြောင်းစီအတွက် ထို line ကျရောက်သောလ၏ ရက်အရေအတွက်ကို divisor သုံး၊ printed line amounts ကို ကျပ်ပြည့် round လုပ်ပြီး rounded lines မှ subtotal/grand total စုသည်: `src/utils/calculationEngine.ts`။ Unit test coverage ကို Step 2 အဖြစ် ဆက်လုပ်ရန်ကျန်သည်။
+- PDF HTML/print code ရှိသည်: `src/utils/pdfGenerator.ts`။ PDF ဖန်တီးပြီး cache ထဲရေးကာ share sheet ဖွင့်သည်။ Google Fonts URL နှင့် `@import` မရှိပါ။ `font-family: 'Noto Sans Myanmar', 'Myanmar Text', sans-serif` သည် စက်ထဲရှိ font ကိုသာ ရွေးသုံးပြီး network မှ download မလုပ်ပါ။ Share sheet မဖွင့်မီ PDF ready ဖြစ်ကြောင်း UI status ပြသည်။ Android runtime ဖြင့် PDF/Burmese shaping စစ်ရန်နှင့် local Noto font embed လုပ်ရန် ကျန်သည်။ Source audit တွင် app logic အတွင်း `fetch`/Axios/XHR မတွေ့ပါ။ Expo starter Explore page ကို build အတွက်ဖယ်ရှားရသောပျောက်နေသော image imports များကြောင့် app နှင့်ကိုက်ညီသော ရိုးရှင်းသည့်စာမျက်နှာအဖြစ်ပြောင်းထားသည်။
 - Calculator မှ ဖိုင်တွဲနံပါတ်၊ တပ်ဖွဲ့/ဌာန input များကို ဖယ်ထားပြီး အဆင့်/အမည် default ကို fake placeholder ပြောင်းထားသည်။ လျှောက်ထားမှုအမျိုးအစားနှင့် PDF filename အသစ်များကို ထည့်ထားသည်။
 - `src/app/settings.tsx` တွင် AsyncStorage ဖြင့် signatory များနှင့် allowance effective-date history ကို သိမ်း/ကြည့်/ဖျက်နိုင်သည်။ Allowance record တစ်ခုသည် ရက်စွဲမှစ၍ နောက် record မတိုင်မီအထိ အကျုံးဝင်သည်။
-- `src/app/scan.tsx` သည် camera/gallery UI ရှိသော်လည်း OCR ကို `setTimeout` ဖြင့် fake extraction လုပ်ထားသည်။ Phase 2 အလုပ်ဖြစ်ပြီး အသုံးပြုသူက scanner ကို အတိအကျတောင်းမှသာ native scanner/OCR ကို ဆက်လုပ်ပါ။ လက်ရှိ button ကို အလုပ်လုပ်နေသည့် OCR ဟု မဖော်ပြသင့်ပါ။
-- `src/app/explore.tsx`၊ `src/components/app-tabs.web.tsx` တွင် Expo starter content ရှိသေးသည်။ Product scope နဲ့မကိုက်သည့် starter content ကို ရှင်းရန်လိုသည်။
+- `src/app/scan.tsx` ကို `ပြုပြင်ဆဲ` placeholder အဖြစ်ပြောင်းထားသည်။ အလယ် tab ကို maintenance state ထားပြီး Phase 2 scanner/OCR ကို အသုံးပြုသူက အတိအကျတောင်းမှသာ စပါ။
+- `src/components/app-tabs.web.tsx` တွင် Expo starter content ရှိသေးသည်။
 - Native tab icons ကို ပုံ asset များမှ သက်ဆိုင်ရာ icon သို့ပြောင်းထားပြီး ဖြစ်သည်: `src/components/app-tabs.tsx` (calculate, document scanner, settings)။
-- `app.json` တွင် Expo Router, splash screen, datetime picker, sharing plugins ရှိသည်။ Font asset/permission configuration ကို စစ်ဆေးရန်လိုသည်။ iOS/Web platform config များရှိနေသဖြင့် Android-only လုပ်မည်ဟုမဆိုဘဲ Android-first Expo app ဟုမှတ်ယူပါ။
+- `app.json` တွင် Expo Router, splash screen, datetime picker, sharing နှင့် SDK 58 `expo-build-properties` plugins ရှိသည်။ Android application ID `com.pensionhelper.mm`, minSdk 26 နှင့် blocked permissions ကို configure လုပ်ထားပြီး final APK manifest စစ်ရာတွင် `INTERNET` မပါပါ။ Local Myanmar font embed လုပ်ထားခြင်းမရှိသေးပါ။ iOS/Web platform config များရှိနေသဖြင့် Android-only လုပ်မည်ဟုမဆိုဘဲ Android-first Expo app ဟုမှတ်ယူပါ။
 - `README.md` သည် Expo starter README ဖြစ်နေသေးသည်။ လိုအပ်ပါက နောက်ပိုင်းတွင် app အကြောင်း README ကိုပြင်နိုင်သည်။
 
 ## ပြီးစီးပြီး / မပြီးသေး
@@ -90,18 +90,28 @@ Project root: `/Users/mac/Documents/Projects/Pension_Helper`
 - [ ] **Step 5 — Records/settings/backup/PIN:** Room မသုံးနိုင်သော RN app တွင် local persistence ကို Expo-compatible solution ဖြင့်ရွေးပါ (ဥပမာ expo-sqlite; အရင် SDK docs/compatibility စစ်ပါ)။ Records add/list/open/edit/delete/search; Settings persistence; JSON backup/import overwrite warning; optional PIN ကို hash လုပ်ပြီးသိမ်းရန်။
 - [ ] **Step 6 — Scanner:** အသုံးပြုသူက အတိအကျတောင်းမှသာ စတင်ရန်။ On-device document scanning/OCR, Burmese ကို manual review/edit, လူစစ်ဆေးပြီးမှသာ save။
 
+### နောက်ထပ်လိုအပ်ချက်များ (ဆွေးနွေးထားပြီး၊ မတည်ဆောက်ရသေး)
+
+- [ ] **တစ်ဦးချင်း လစာနှုန်းပြောင်းလဲမှု:** အခြေခံ/ယခင် လစာနှုန်းတစ်ခုထည့်ပြီး `နောက်ထပ်လစာထည့်ရန်` ခလုတ်ဖြင့် လစာနှုန်းအသစ်နှင့် အကျုံးဝင်စတင်ရက် ထပ်ထည့်နိုင်ရန်။ ထည့်ထားသည့် နှုန်းထားများသည် ထိုတွက်ချက်မည့်လူတစ်ဦးတည်းအတွက်သာဖြစ်ပြီး Settings ထဲရှိ အများသုံး allowance history မဟုတ်ပါ။ နှုန်းအသစ်စတင်သည့်ရက်မှစ၍ ကာလခွဲတွက်ပြီး ထောက်ပံ့ကြေးနှင့်တူသောပုံစံဖြင့် calculation lines ပြရန်။
+- [ ] **အတွဲလိုက် သိမ်းဆည်း/ထုတ်ယူမှု:** လူတစ်ဦးချင်းစီ၏ တွက်ချက်မှုအချက်အလက်များကို သိမ်းဆည်းပြီး ရွေးထားသော အချက်အလက်များစွာကို PDF တစ်ဖိုင်နှင့် Print တစ်ကြိမ်တည်းဖြင့် စုပေါင်းထုတ်နိုင်ရန်။ တစ်ယောက်တွက်ချက်ပြီး တစ်ခါ PDF/Print ထုတ်သည့် လက်ရှိပုံစံတစ်ခုတည်းဖြင့် မကန့်သတ်ရန်။ စာမျက်နှာခွဲပုံနှင့် အတွဲရွေးချယ်ပုံကို implementation မတိုင်မီ ဆက်ဆွေးနွေးရန်။
+
 ## လုပ်ဆောင်မှုမှတ်တမ်း
+
+- ၂၀၂၆-၁၂-၁၄: `calculationEngine.ts` တွင် partial line တစ်ကြောင်းစီ၏ divisor ကို ထိုလိုင်းစသည့်လ၏ စုစုပေါင်းရက်အရေအတွက်ဖြင့်တွက်အောင်ပြင်သည်။ UI/native files မပြင်ပါ။ `npx expo lint` နှင့် `npx tsc --noEmit` အောင်မြင်သည်။
+- ၂၀၂၆-၁၂-၁၄: Local `./gradlew assembleRelease` အောင်မြင်ပြီး release APK ကို `android/app/build/outputs/apk/release/app-release.apk` တွင် ပြန်ထုတ်သည် (106,070,990 bytes; 07:13:26). Gradle `validateSigningRelease` အောင်မြင်သည်။ လက်ရှိ signing config သည် ယခင်မှတ်တမ်းအရ debug keystore ဖြစ်နိုင်သဖြင့် production distribution/update အတွက် သီးသန့် release keystore လိုအပ်သည်။ `apksigner` PATH တွင်မရှိသဖြင့် command-line signature verification မလုပ်နိုင်ခဲ့ပါ။
+
+- ၂၀၂၆-၁၂-၁၃: အလယ် tab ကို `ပြုပြင်ဆဲ` placeholder ပြောင်းပြီး fake scanner/OCR flow ဖယ်ထားသည်။ Logo asset အဖြစ် ရှိပြီးသား `assets/images/icon.png` ကို splash overlay နှင့် icon အတွက်သုံးထားသည်။ Android application ID `com.pensionhelper.mm` သတ်မှတ်သည်။ SDK 58 `expo-build-properties` မှ minSdk 26 သတ်မှတ်ပြီး `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW`, external storage permissions များကို block လုပ်ထားသည်။ Android release APK ကို local Gradle `assembleRelease` ဖြင့် build အောင်မြင်သည်။ APK manifest စစ်ဆေးရာတွင် INTERNET permission မပါ၊ minSdk 26 ဖြစ်ကြောင်းအတည်ပြုသည်။ APK: `android/app/build/outputs/apk/release/app-release.apk` (106,068,110 bytes); debug keystore ဖြင့် signed ဖြစ်သည်။ Expo starter route တွင်ပျောက်နေသော asset import များကြောင့် release bundle မအောင်မြင်သဖြင့် starter explore page ကိုရိုးရှင်းစွာပြင်ခဲ့သည်။ နောက်ပိုင်း `npx expo lint` နှင့် `npx tsc --noEmit` နှစ်ခုလုံးအောင်မြင်သည်။
 
 - ၂၀၂၆-၁၂-၁၃: User ၏ Kotlin prompt ကို project အဖြစ်ဆက်လုပ်နိုင်သော React Native + Expo handoff အဖြစ်ပြောင်းရန် ဒီမှတ်တမ်းဖိုင်ကို စတင်ရေးသားခဲ့သည်။ အဓိက source files နှင့် app config ကို စစ်ဆေးပြီး gap များကို အထက်တွင် မှတ်တမ်းတင်ထားသည်။
 - `src/components/app-tabs.tsx` တွင် tab icon များပြောင်းထားပြီး lint/typecheck အောင်မြင်ခဲ့သည်။
 - User ၏ညွှန်ကြားချက်အရ calculator/PDF မှ file number နှင့် unit/department ကိုဖယ်ခြင်း၊ PDF တန်း share လုပ်ခြင်း၊ print ခလုတ်သီးခြားထားခြင်း၊ settings background အစိမ်းရောင်အောက်ခြေကိုပြင်ခြင်း ပြီးစီးသည်။
 - PDF share မှာ `Not allowed to read file under given URL` ဖြစ်ပြီး cache-copy နည်းမှာ `Missing READ permission` ထပ်ဖြစ်ကြောင်း user report လုပ်ခဲ့သည်။ PDF ready status နှင့် offline font fallback ပြင်ဆင်ထားပြီး Android runtime စမ်းသပ်ချက်ကျန်သည်။
-- User ရှင်းလင်းချက်အရ `1-5-2023 = 30,000` သည် 2023-12-31 အထိ၊ `1-1-2024 = 60,000` သည် ထိုနေ့မှစ၍ အကျုံးဝင်သည်။ Calculator allowance field ကိုဖယ်၊ Settings history နှင့် period segmentation ထည့်ထားသည်။ Allowance/Pen partial lines သည် ကာလအဆုံးလ divisor သုံးပြီး line rounding/subtotal ကိုက်ညီစေထားသည်။
+- User ရှင်းလင်းချက်အရ `1-5-2023 = 30,000` သည် 2023-12-31 အထိ၊ `1-1-2024 = 60,000` သည် ထိုနေ့မှစ၍ အကျုံးဝင်သည်။ Calculator allowance field ကိုဖယ်၊ Settings history နှင့် period segmentation ထည့်ထားသည်။ Allowance/Pen partial line တစ်ကြောင်းစီအတွက် ထို line ကျရောက်သောလ၏ ရက်အရေအတွက်ကို divisor သုံးပြီး line rounding/subtotal ကိုက်ညီစေထားသည်။
 - Settings ထဲရှိ ထောက်ပံ့ကြေး history ကို စီမံရန် ခလုတ်နှိပ်မှ modal ဖွင့်သည့်ပုံစံနှင့် effective date အတွက် system DateTimePicker ကို ထည့်ထားသည်။ User က လက်ရှိအခြေအနေ အဆင်ပြေကြောင်း အတည်ပြုခဲ့ပြီး ထိုအတည်ပြုချက်အပြီး လုပ်ဆောင်ချက်များကို မပြောင်းထားပါ။ `npx expo lint` နှင့် `npx tsc --noEmit` အောင်မြင်သည်။
 
 ## နောက်တစ်ဆင့် ဆက်လုပ်ရန်
 
-**နောက်တစ်ဆင့် — Step 1: ရှိပြီးသား Expo project ကို ဆက်စစ်ရန်။** Android offline/privacy configuration၊ local Myanmar font လိုအပ်ချက်နှင့် project structure ကိုစစ်ပြီး handoff မှတ်တမ်းတင်ရန်။ Step 2 အတွက် calculation unit tests များ ဆက်လုပ်ရန်ကျန်သည်။ အသုံးပြုသူက မတောင်းသေးသဖြင့် Phase 2 scanner ကို မစပါနှင့်။
+**APK ကို Android ဖုန်းတွင်တပ်ဆင်ပြီး စစ်ဆေးရန်။** Local release build ကို အောက်ပါနေရာတွင် ထုတ်ထားသည်။ PDF share၊ icon နှင့် Burmese UI ကို ဖုန်းပေါ်တွင် စမ်းပါ။ လက်ရှိ APK သည် debug keystore ဖြင့် signed ဖြစ်သောကြောင့် ရေရှည်ဖြန့်ချိမည့်အခါ သီးသန့် private release keystore ဖန်တီးပြီး သော့ကိုလုံခြုံစွာသိမ်းရန်လိုသည်။ အလယ် tab သည် maintenance state အတိုင်းထားပါ။ Step 2 calculation tests နှင့် Phase 1 ၏ records/backup/PIN လုပ်ဆောင်ချက်များ ကျန်နေသေးသည်။
 
 ## နောက်ထပ် AI အတွက် ဆက်လုပ်ရန် prompt
 

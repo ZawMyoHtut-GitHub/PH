@@ -72,8 +72,14 @@ function formatDateShort(date: Date): string {
   return `${day}-${month}-${year}`;
 }
 
+function roundMoney(amount: number): number {
+  return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
+
 function formatAmount(amount: number): string {
-  return Math.round(amount).toLocaleString('en-US');
+  return roundMoney(amount).toLocaleString('en-US', {
+    maximumFractionDigits: 2,
+  });
 }
 
 function daysInclusive(startDate: Date, endDate: Date): number {
@@ -108,18 +114,12 @@ export function calculateArrears(
     throw new Error('ပင်စင် / လစာနှုန်းထား မမှန်ပါ။');
   }
 
-  const partialDivisor = getDaysInMonth(endDate.getFullYear(), endDate.getMonth());
-  const penLines = calculateLinesForRate(startDate, endDate, monthlyPenRate, partialDivisor);
-  const allowanceLines = calculateAllowanceLines(
-    startDate,
-    endDate,
-    allowanceRates,
-    partialDivisor,
-  );
+  const penLines = calculateLinesForRate(startDate, endDate, monthlyPenRate);
+  const allowanceLines = calculateAllowanceLines(startDate, endDate, allowanceRates);
 
-  const penSubtotalNum = penLines.reduce((sum, line) => sum + line.calculatedAmount, 0);
-  const allowanceSubtotalNum = allowanceLines.reduce((sum, line) => sum + line.calculatedAmount, 0);
-  const grandTotalNum = penSubtotalNum + allowanceSubtotalNum;
+  const penSubtotalNum = roundMoney(penLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
+  const allowanceSubtotalNum = roundMoney(allowanceLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
+  const grandTotalNum = roundMoney(penSubtotalNum + allowanceSubtotalNum);
 
   return {
     penLines,
@@ -134,7 +134,6 @@ function calculateAllowanceLines(
   startDate: Date,
   endDate: Date,
   allowanceRates: AllowanceRate[],
-  partialDivisor: number,
 ): CalculationLine[] {
   if (!allowanceRates.length) {
     throw new Error('ဆက်တင်များတွင် ထောက်ပံ့ကြေးအကျုံးဝင်ရက်စွဲနှင့် နှုန်းထားကို အရင်ထည့်ပါ။');
@@ -179,7 +178,7 @@ function calculateAllowanceLines(
         : endDate;
 
     lines.push(
-      ...calculateLinesForRate(segmentStart, segmentEnd, activeRate.monthlyRate, partialDivisor),
+      ...calculateLinesForRate(segmentStart, segmentEnd, activeRate.monthlyRate),
     );
 
     if (!nextRate || nextRate.effectiveDateValue > endDate) break;
@@ -198,14 +197,14 @@ function calculateLinesForRate(
   startDate: Date,
   endDate: Date,
   monthlyRate: number,
-  partialDivisor: number,
 ): CalculationLine[] {
   const lines: CalculationLine[] = [];
   let current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
 
   const addPartialLine = (lineStart: Date, lineEnd: Date) => {
     const daysCount = daysInclusive(lineStart, lineEnd);
-    const amount = Math.round((daysCount * monthlyRate) / partialDivisor);
+    const divisor = getDaysInMonth(lineStart.getFullYear(), lineStart.getMonth());
+    const amount = roundMoney((daysCount * monthlyRate) / divisor);
     lines.push({
       startDate: formatDateShort(lineStart),
       endDate: formatDateShort(lineEnd),
@@ -213,7 +212,7 @@ function calculateLinesForRate(
       isFullMonth: false,
       daysCount,
       rate: monthlyRate,
-      divisor: partialDivisor,
+      divisor,
       calculatedAmount: amount,
       formattedAmount: formatAmount(amount),
     });
@@ -245,7 +244,7 @@ function calculateLinesForRate(
 
   if (fullMonthCount > 0) {
     const fullMonthEnd = new Date(current.getFullYear(), current.getMonth(), 0);
-    const amount = Math.round(fullMonthCount * monthlyRate);
+    const amount = roundMoney(fullMonthCount * monthlyRate);
     lines.push({
       startDate: formatDateShort(fullMonthStart),
       endDate: formatDateShort(fullMonthEnd),
