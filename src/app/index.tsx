@@ -15,10 +15,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { calculateArrears } from '@/utils/calculationEngine';
-import type { CalculationResult } from '@/utils/calculationEngine';
+import type { CalculationResult, PenRateChange } from '@/utils/calculationEngine';
 import { ALLOWANCE_RATES_STORAGE_KEY } from '@/utils/allowanceRates';
 import type { AllowanceRate } from '@/utils/allowanceRates';
 import { generateAndSharePdf } from '@/utils/pdfGenerator';
+import { saveCalculationRecord } from '@/utils/calculationRecords';
 
 export default function CalculatorScreen() {
   const [startDate, setStartDate] = useState('ရက်အစ');
@@ -27,13 +28,11 @@ export default function CalculatorScreen() {
 
   // Additional PDF information
   const [rankAndName, setRankAndName] = useState('');
-  const [applicationType, setApplicationType] = useState<'လစာကျန်' | 'နှစ်လွန်'>('လစာကျန်');
 
   // Picker states
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
   const [isPdfActionRunning, setIsPdfActionRunning] = useState(false);
-  const [pdfActionStatus, setPdfActionStatus] = useState('');
   const pdfActionLock = useRef(false);
 
   const parseDateToObj = (dateStr: string): Date => {
@@ -59,8 +58,15 @@ export default function CalculatorScreen() {
 
   const [startDateObj, setStartDateObj] = useState<Date>(() => parseDateToObj('01-02-26'));
   const [endDateObj, setEndDateObj] = useState<Date>(() => parseDateToObj('22-08-26'));
+  const [previousSalaries, setPreviousSalaries] = useState<PenRateChange[]>([]);
+  const [isAddingPenRate, setIsAddingPenRate] = useState(false);
+  const [newPreviousSalaryRate, setNewPreviousSalaryRate] = useState('');
+  const [newPreviousSalaryEndDate, setNewPreviousSalaryEndDate] = useState<Date>(() => parseDateToObj('01-02-26'));
+  const [showPreviousSalaryDatePicker, setShowPreviousSalaryDatePicker] = useState(false);
 
   const [result, setResult] = useState<CalculationResult | null>(null);
+  const [calculatedAllowanceRates, setCalculatedAllowanceRates] = useState<AllowanceRate[]>([]);
+  const [isSavingRecord, setIsSavingRecord] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleCalculate = async () => {
@@ -70,11 +76,13 @@ export default function CalculatorScreen() {
       const pRate = Number(penRate.replace(/,/g, '').trim());
       const storedRates = await AsyncStorage.getItem(ALLOWANCE_RATES_STORAGE_KEY);
       const allowanceRates: AllowanceRate[] = storedRates ? JSON.parse(storedRates) : [];
-      const calcResult = calculateArrears(startDate, endDate, pRate, allowanceRates);
+      const calcResult = calculateArrears(startDate, endDate, pRate, allowanceRates, previousSalaries);
+      setCalculatedAllowanceRates(allowanceRates);
       setResult(calcResult);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'တွက်ချက်မှုတွင် အမှားရှိနေပါသည်။');
       setResult(null);
+      setCalculatedAllowanceRates([]);
     }
   };
 
@@ -87,12 +95,10 @@ export default function CalculatorScreen() {
 
     pdfActionLock.current = true;
     setIsPdfActionRunning(true);
-    setPdfActionStatus(mode === 'share' ? 'စာရွက်ကို ဖန်တီးနေသည်…' : 'ပုံနှိပ်စာရွက်ကို ဖွင့်နေသည်…');
     try {
       await generateAndSharePdf(
-        { startDate, endDate, rankAndName, applicationType, result },
+        { startDate, endDate, rankAndName, result },
         mode,
-        () => setPdfActionStatus('loading...'),
       );
     } catch (e: any) {
       const action = mode === 'share' ? 'PDF မျှဝေရာတွင်' : 'ပုံနှိပ်ရာတွင်';
@@ -100,12 +106,101 @@ export default function CalculatorScreen() {
     } finally {
       pdfActionLock.current = false;
       setIsPdfActionRunning(false);
-      setPdfActionStatus('');
     }
   };
 
   const handleExportPdf = () => runPdfAction('share');
   const handlePrintPdf = () => runPdfAction('print');
+
+  const handleSaveRecord = async () => {
+    if (!result) return;
+    setIsSavingRecord(true);
+    try {
+      await saveCalculationRecord({
+        rankAndName: rankAndName.trim(),
+        startDate,
+        endDate,
+        monthlyPenRate: Number(penRate.replace(/,/g, '').trim()),
+        previousSalaries,
+        allowanceRates: calculatedAllowanceRates,
+        result,
+      });
+      Alert.alert('မှတ်တမ်းသိမ်းပြီးပါပြီ', 'မှတ်တမ်း tab မှာ ရွေးပြီး PDF သို့မဟုတ် Print ထုတ်နိုင်ပါပြီ။');
+    } catch {
+      Alert.alert('အမှား', 'တွက်ချက်မှုမှတ်တမ်းကို သိမ်း၍မရပါ။');
+    } finally {
+      setIsSavingRecord(false);
+    }
+  };
+
+  const openPenRateForm = () => {
+    if (startDate === 'ရက်အစ' || endDate === 'ရက်အဆုံး') {
+      Alert.alert('ရက်စွဲရွေးပါ', 'ယခင်လစာမထည့်မီ တွက်မည့်ကာလအစနှင့် အဆုံးရက်ကို ရွေးပါ။');
+      return;
+    }
+
+    const periodStart = parseDateToObj(startDate);
+    const latestPreviousEnd = previousSalaries.length
+      ? parseDateToObj(previousSalaries[previousSalaries.length - 1].endDate)
+      : periodStart;
+    const periodEnd = parseDateToObj(endDate);
+    const nextDefaultDate = new Date(
+      latestPreviousEnd.getFullYear(),
+      latestPreviousEnd.getMonth(),
+      latestPreviousEnd.getDate() + (previousSalaries.length ? 1 : 0),
+    );
+    setNewPreviousSalaryEndDate(nextDefaultDate > periodEnd ? periodEnd : nextDefaultDate);
+    setIsAddingPenRate(true);
+  };
+
+  const onPreviousSalaryDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    setShowPreviousSalaryDatePicker(Platform.OS === 'ios');
+    if (selectedDate) setNewPreviousSalaryEndDate(selectedDate);
+  };
+
+  const addPreviousSalary = () => {
+    const cleanedRate = newPreviousSalaryRate.replace(/,/g, '').trim();
+    const monthlyRate = Number(cleanedRate);
+    if (!cleanedRate || !Number.isFinite(monthlyRate) || monthlyRate < 0) {
+      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'ယခင်လစာနှုန်းကို မှန်ကန်စွာထည့်ပါ။');
+      return;
+    }
+
+    const previousSalaryEndDate = formatDateToString(newPreviousSalaryEndDate);
+    const endDateValue = new Date(
+      newPreviousSalaryEndDate.getFullYear(),
+      newPreviousSalaryEndDate.getMonth(),
+      newPreviousSalaryEndDate.getDate(),
+    ).getTime();
+    const periodStart = parseDateToObj(startDate).getTime();
+    const periodEnd = parseDateToObj(endDate).getTime();
+
+    if (endDateValue < periodStart || endDateValue > periodEnd) {
+      Alert.alert('ရက်စွဲ စစ်ဆေးပါ', 'ယခင်လစာ၏ အဆုံးရက်ကို တွက်မည့်ကာလအတွင်း ရွေးပါ။');
+      return;
+    }
+    if (previousSalaries.some((salary) => salary.endDate === previousSalaryEndDate)) {
+      Alert.alert('ရက်စွဲ စစ်ဆေးပါ', 'ဤအဆုံးရက်တွင် ယခင်လစာတစ်ခု ထည့်ပြီးပါပြီ။');
+      return;
+    }
+
+    const updated = [...previousSalaries, {
+      id: Date.now().toString(),
+      endDate: previousSalaryEndDate,
+      monthlyRate,
+    }].sort((left, right) =>
+      parseDateToObj(left.endDate).getTime() - parseDateToObj(right.endDate).getTime(),
+    );
+    setPreviousSalaries(updated);
+    setNewPreviousSalaryRate('');
+    setIsAddingPenRate(false);
+    setResult(null);
+  };
+
+  const removePreviousSalary = (id: string) => {
+    setPreviousSalaries((current) => current.filter((salary) => salary.id !== id));
+    setResult(null);
+  };
 
   const onStartDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     setShowStartPicker(Platform.OS === 'ios');
@@ -113,6 +208,7 @@ export default function CalculatorScreen() {
       setStartDateObj(selectedDate);
       const formatted = formatDateToString(selectedDate,true);
       setStartDate(formatted);
+      setResult(null);
     }
   };
 
@@ -122,6 +218,7 @@ export default function CalculatorScreen() {
       setEndDateObj(selectedDate);
       const formatted = formatDateToString(selectedDate);
       setEndDate(formatted);
+      setResult(null);
     }
   };
 
@@ -132,7 +229,7 @@ export default function CalculatorScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>ပင်စင်နှင့်လစာကျန် တွက်ချက်ရန်</Text>
+          <Text style={styles.headerTitle}>ပင်စင်လစာ တွက်ချက်ရန်</Text>
           <Text style={styles.headerSubtitle}>ပင်စင်အထောက်အကူ (Pension Helper)</Text>
         </View>
 
@@ -145,53 +242,7 @@ export default function CalculatorScreen() {
             <Text style={styles.sectionTitle}>တွက်ချက်မည့် ရက်စွဲနှင့်နှုန်းထားများ</Text>
             <Text style={styles.rateHint}>ထောက်ပံ့ကြေးနှုန်းထားကို Settings တွင်ထည့်ထားသော ရက်အလိုက်တွက်မည်ဖြစ်သည်။</Text>
 
-            <View style={styles.rowInputs}>
-              {/* Start Date Picker Button */}
-              <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
-                <Text style={styles.label}>မှ</Text>
-                <TouchableOpacity
-                  style={styles.datePickerButton}
-                  onPress={() => setShowStartPicker(true)}
-                >
-                  <View style={styles.iconContainer}>
-                    <Ionicons name="calendar-outline" size={18} color="#1B5E20" />
-                  </View>
-                  <Text style={styles.datePickerButtonText}>{startDate}</Text>
-                </TouchableOpacity>
-              </View>
 
-              {/* End Date Picker Button */}
-              <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
-                <Text style={styles.label}>ထိ</Text>
-                <TouchableOpacity
-                  style={styles.datePickerButton}
-                  onPress={() => setShowEndPicker(true)}
-                >
-                  <View style={styles.iconContainer}>
-                    <Ionicons name="calendar-outline" size={18} color="#1B5E20" />
-                  </View>
-                  <Text style={styles.datePickerButtonText}>{endDate}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {showStartPicker && (
-              <DateTimePicker
-                value={startDateObj}
-                mode="date"
-                display="default"
-                onChange={onStartDateChange}
-              />
-            )}
-
-            {showEndPicker && (
-              <DateTimePicker
-                value={endDateObj}
-                mode="date"
-                display="default"
-                onChange={onEndDateChange}
-              />
-            )}
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>အဆင့် / အမည်</Text>
@@ -203,39 +254,143 @@ export default function CalculatorScreen() {
               />
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>လျှောက်ထားသည့်အမျိုးအစား</Text>
-              <View style={styles.applicationTypeRow}>
-                {(['လစာကျန်', 'နှစ်လွန်'] as const).map((type) => (
-                  <TouchableOpacity
-                    key={type}
-                    style={[
-                      styles.applicationTypeOption,
-                      applicationType === type && styles.applicationTypeOptionSelected,
-                    ]}
-                    onPress={() => setApplicationType(type)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: applicationType === type }}
-                  >
-                    <Text
-                      style={[
-                        styles.applicationTypeText,
-                        applicationType === type && styles.applicationTypeTextSelected,
-                      ]}
-                    >
-                      {type}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+            <View style={styles.rowInputs}>
+                          {/* Start Date Picker Button */}
+                          <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
+
+                            <TouchableOpacity
+                              style={styles.datePickerButton}
+                              onPress={() => setShowStartPicker(true)}
+                            >
+                              <View style={styles.iconContainer}>
+                                <Ionicons name="calendar-outline" size={18} color="#1B5E20" />
+                              </View>
+                              <Text style={styles.datePickerButtonText}>{startDate}</Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          {/* End Date Picker Button */}
+                          <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
+
+                            <TouchableOpacity
+                              style={styles.datePickerButton}
+                              onPress={() => setShowEndPicker(true)}
+                            >
+                              <View style={styles.iconContainer}>
+                                <Ionicons name="calendar-outline" size={18} color="#1B5E20" />
+                              </View>
+                              <Text style={styles.datePickerButtonText}>{endDate}</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+
+                        {showStartPicker && (
+                          <DateTimePicker
+                            value={startDateObj}
+                            mode="date"
+                            display="default"
+                            onChange={onStartDateChange}
+                          />
+                        )}
+
+                        {showEndPicker && (
+                          <DateTimePicker
+                            value={endDateObj}
+                            mode="date"
+                            display="default"
+                            onChange={onEndDateChange}
+                          />
+                        )}
+
+            {previousSalaries.map((salary, index) => (
+              <View key={salary.id} style={styles.previousSalaryItem}>
+                <View style={styles.previousSalaryDetails}>
+                  <Text style={styles.previousSalaryTitle}>ယခင်လစာ {index + 1}</Text>
+                  <Text style={styles.previousSalaryEndDate}>
+                    {salary.monthlyRate.toLocaleString('en-US')}/- · {salary.endDate} အထိ
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.removePreviousSalaryButton}
+                  onPress={() => removePreviousSalary(salary.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel="ယခင်လစာ ဖယ်ရှားရန်"
+                >
+                  <Ionicons name="trash-outline" size={18} color="#B3261E" />
+                </TouchableOpacity>
               </View>
-            </View>
+            ))}
+
+            {isAddingPenRate && (
+              <View style={styles.penRateForm}>
+                <Text style={styles.label}>ယခင်လစာနှုန်း</Text>
+                <TextInput
+                  style={styles.input}
+                  value={newPreviousSalaryRate}
+                  onChangeText={setNewPreviousSalaryRate}
+                  keyboardType="numeric"
+                  placeholder="35000"
+                />
+                <Text style={[styles.label, styles.penRateAmountLabel]}>ယခင်လစာ၏ အဆုံးရက်</Text>
+                <TouchableOpacity
+                  style={styles.datePickerButton}
+                  onPress={() => setShowPreviousSalaryDatePicker(true)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.iconContainer}>
+                    <Ionicons name="calendar-outline" size={18} color="#1B5E20" />
+                  </View>
+                  <Text style={styles.datePickerButtonText}>{formatDateToString(newPreviousSalaryEndDate)}</Text>
+                </TouchableOpacity>
+                {showPreviousSalaryDatePicker && (
+                  <DateTimePicker
+                    value={newPreviousSalaryEndDate}
+                    mode="date"
+                    display="default"
+                    onChange={onPreviousSalaryDateChange}
+                  />
+                )}
+                <View style={styles.previousSalaryFormActions}>
+                  <TouchableOpacity
+                    style={styles.cancelPreviousSalaryButton}
+                    onPress={() => setIsAddingPenRate(false)}
+                  >
+                    <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.addPenRateConfirmButton}
+                    onPress={addPreviousSalary}
+                  >
+                    <Text style={styles.addPenRateConfirmText}>ယခင်လစာ ထည့်မည်</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>တစ်လချင်း ပင်စင် / လစာနှုန်း</Text>
+              <View style={styles.salaryLabelRow}>
+                <Text style={styles.label}>ယခု ပင်စင် / လစာနှုန်း</Text>
+                <TouchableOpacity
+                  style={styles.addPreviousSalaryButton}
+                  onPress={isAddingPenRate ? () => setIsAddingPenRate(false) : openPenRateForm}
+                  accessibilityRole="button"
+                  accessibilityLabel="ယခင်လစာ ထည့်ရန်"
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={isAddingPenRate ? 'close-circle-outline' : 'add-circle-outline'}
+                    size={23}
+                    color="#1B5E20"
+                  />
+                </TouchableOpacity>
+              </View>
               <TextInput
                 style={styles.input}
                 value={penRate}
-                onChangeText={setPenRate}
+                onChangeText={(value) => {
+                  setPenRate(value);
+                  setResult(null);
+                }}
                 keyboardType="numeric"
                 placeholder="51000"
               />
@@ -252,7 +407,7 @@ export default function CalculatorScreen() {
           {result && (
             <View style={styles.sheetContainer}>
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>{applicationType} လျှောက်ထားခြင်း</Text>
+                <Text style={styles.sheetTitle}>တွက်ချက်စာရင်း</Text>
                 <Text style={styles.periodText}>
                   {startDate} မှ {endDate} အထိ
                 </Text>
@@ -308,24 +463,46 @@ export default function CalculatorScreen() {
                 <Text style={styles.grandTotalValue}>{result.grandTotal}</Text>
               </View>
 
-              <TouchableOpacity
-                style={styles.pdfButton}
-                onPress={handleExportPdf}
-                disabled={isPdfActionRunning}
-              >
-                <Ionicons name="share-outline" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-                <Text style={styles.pdfButtonText}>
-                  {isPdfActionRunning ? pdfActionStatus : 'PDF ထုတ်ပြီး မျှဝေရန်'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.printButton}
-                onPress={handlePrintPdf}
-                disabled={isPdfActionRunning}
-              >
-                <Ionicons name="print-outline" size={20} color="#1B5E20" style={{ marginRight: 8 }} />
-                <Text style={styles.printButtonText}>ပုံနှိပ်ရန်</Text>
-              </TouchableOpacity>
+              <View style={styles.actionButtonGroup}>
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.actionButtonSave]}
+                  onPress={handleSaveRecord}
+                  disabled={isSavingRecord}
+                  accessibilityRole="button"
+                  accessibilityLabel="မှတ်တမ်းသိမ်းမည်"
+                >
+                  <Ionicons name="save-outline" size={18} color="#1B5E20" />
+                  <Text style={styles.actionButtonTextSave} numberOfLines={1}>
+                    {isSavingRecord ? 'သိမ်းနေသည်…' : 'သိမ်းမည်'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.actionButtonPdf]}
+                  onPress={handleExportPdf}
+                  disabled={isPdfActionRunning}
+                  accessibilityRole="button"
+                  accessibilityLabel="PDF ထုတ်ပြီး မျှဝေရန်"
+                >
+                  <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
+                  <Text style={styles.actionButtonTextPdf} numberOfLines={1}>
+                    {isPdfActionRunning ? '...' : 'မျှဝေရန်'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.actionButtonPrint]}
+                  onPress={handlePrintPdf}
+                  disabled={isPdfActionRunning}
+                  accessibilityRole="button"
+                  accessibilityLabel="ပုံနှိပ်ရန်"
+                >
+                  <Ionicons name="print-outline" size={18} color="#1B5E20" />
+                  <Text style={styles.actionButtonTextPrint} numberOfLines={1}>
+                    ပုံနှိပ်ရန်
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
         </ScrollView>
@@ -407,33 +584,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFAFA',
     color: '#111111',
   },
-  applicationTypeRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  applicationTypeOption: {
-    flex: 1,
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#C8E6C9',
-    borderRadius: 8,
-    backgroundColor: '#FAFAFA',
-  },
-  applicationTypeOptionSelected: {
-    borderColor: '#1B5E20',
-    backgroundColor: '#E8F5E9',
-  },
-  applicationTypeText: {
-    color: '#333333',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  applicationTypeTextSelected: {
-    color: '#1B5E20',
-    fontWeight: 'bold',
-  },
   datePickerButton: {
     borderWidth: 1,
     borderColor: '#C8E6C9',
@@ -454,6 +604,92 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
     color: '#1B5E20',
+  },
+  salaryLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  addPreviousSalaryButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -4,
+    marginBottom: 2,
+  },
+  previousSalaryItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E1E4E8',
+    backgroundColor: '#F8FAF8',
+  },
+  previousSalaryDetails: {
+    flex: 1,
+  },
+  previousSalaryTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  previousSalaryEndDate: {
+    fontSize: 12,
+    color: '#1B5E20',
+    marginTop: 2,
+  },
+  removePreviousSalaryButton: {
+    minWidth: 40,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  penRateForm: {
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#F8FAF8',
+    borderWidth: 1,
+    borderColor: '#DCE8DD',
+    marginBottom: 10,
+  },
+  penRateAmountLabel: {
+    marginTop: 10,
+  },
+  previousSalaryFormActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  cancelPreviousSalaryButton: {
+    flex: 1,
+    minHeight: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+    backgroundColor: '#F0F1F0',
+  },
+  cancelPreviousSalaryText: {
+    color: '#555555',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  addPenRateConfirmButton: {
+    flex: 1,
+    minHeight: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#E8F5E9',
+    borderRadius: 8,
+  },
+  addPenRateConfirmText: {
+    color: '#1B5E20',
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   button: {
     backgroundColor: '#1B5E20',
@@ -583,34 +819,49 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#1B5E20',
   },
-  pdfButton: {
-    backgroundColor: '#0D47A1',
+  actionButtonGroup: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 16,
+  },
+  actionButton: {
+    flex: 1,
     borderRadius: 8,
-    paddingVertical: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
   },
-  pdfButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
+  actionButtonSave: {
+    backgroundColor: '#F1F8F5',
+    borderColor: '#A5D6A7',
+    borderWidth: 1,
   },
-  printButton: {
+  actionButtonPdf: {
+    backgroundColor: '#0D47A1',
+  },
+  actionButtonPrint: {
     backgroundColor: '#E8F5E9',
     borderColor: '#A5D6A7',
     borderWidth: 1,
-    borderRadius: 8,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 10,
   },
-  printButtonText: {
+  actionButtonTextSave: {
     color: '#1B5E20',
-    fontSize: 16,
+    fontSize: 13,
     fontWeight: 'bold',
+    marginLeft: 4,
+  },
+  actionButtonTextPdf: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: 'bold',
+    marginLeft: 4,
+  },
+  actionButtonTextPrint: {
+    color: '#1B5E20',
+    fontSize: 13,
+    fontWeight: 'bold',
+    marginLeft: 4,
   }
 });

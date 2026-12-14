@@ -42,7 +42,7 @@ Input သည် စတင်ရက်၊ ပြီးဆုံးရက် (ထ�
 ### စာရွက် / Preview / PDF
 
 - အပေါ်ညာဘက်တွင် လက်မှတ်ထိုးမည့်နေ့ကို လက်ရေးဖြည့်ရန် ရက်ကိုချန်ပြီး လက်ရှိလ-နှစ်သာ အလိုအလျောက်ပြပါ။ ဥပမာ `ရက်စွဲ  - ၁၂-၂၀၂၆`။ အသုံးပြုသူထံမှ date input မတောင်းပါနှင့်။
-- လျှောက်ထားသည့်အမျိုးအစားကို `လစာကျန်` နှင့် `နှစ်လွန်` ထဲမှ ရွေးနိုင်ပြီး PDF ခေါင်းစဉ်တွင် ရွေးချယ်မှုအတိုင်း `… လျှောက်ထားခြင်း` ဟုပြပါ။ ဖိုင်တွဲနံပါတ်နှင့် တပ်ဖွဲ့/ဌာနကို calculator form နှင့် PDF မှ ဖယ်ထားပါ။ PDF ဖိုင်အမည်တွင် အဆင့်/အမည်ကို သန့်စင်ပြီး local timestamp နှင့်ပေါင်းပါ။
+- PDF ခေါင်းစဉ်တွင် လျှောက်ထားသည့်အမျိုးအစားမထည့်ပါနှင့်။ ဖိုင်တွဲနံပါတ်နှင့် တပ်ဖွဲ့/ဌာနကို calculator form နှင့် PDF မှ ဖယ်ထားပါ။ PDF ဖိုင်အမည်တွင် အဆင့်/အမည်ကို သန့်စင်ပြီး local timestamp နှင့်ပေါင်းပါ။
 - အဆင့်/အမည်နှင့် optional အချက်အလက်များ (Died on, Last Pay old/now, NQS, S/G, Pen old/now, G.E.B, W.E.F, Bank, applicant name, age/date of birth, N/C, father's name, address) သည် စာရွက်တွင်သာပြရန်ဖြစ်ပြီး calculation input မဟုတ်ပါ။ Optional တန်ဖိုးမရှိလျှင် အတန်းကိုမပြပါနှင့်။
 - ကာလ၊ Pen calculation lines/subtotal၊ ထောက်ပံ့ကြေး lines/subtotal၊ grand total ကို သတ်မှတ်ထားသည့် အစီအစဉ်နှင့် ရှင်းလင်းသော horizontal separator များဖြင့်ပြပါ။
 - Signatory သုံးဦးသည် စာမျက်နှာအောက်ခြေတွင် အမြဲရှိရမည်။ Settings မှသာပြင်ရပြီး calculator screen တွင်မမေးပါနှင့်။
@@ -75,7 +75,7 @@ Project root: `/Users/mac/Documents/Projects/Pension_Helper`
 - [x] Tab icon ပြောင်းလဲမှုအတွက် `npx expo lint` နှင့် `npx tsc --noEmit` အောင်မြင်ခဲ့သည်။
 - [x] Calculator မှ ဖိုင်တွဲနံပါတ်/တပ်ဖွဲ့-ဌာန ဖြုတ်ပြီး PDF မှလည်းဖယ်ထားသည်။
 - [x] PDF ခလုတ်သည် PDF ဖိုင်ထုတ်ပြီး share sheet တန်းဖွင့်သည်။ Print အတွက် သီးခြားခလုတ်ရှိသည်။
-- [x] Calculator တွင် `လစာကျန်` / `နှစ်လွန်` ရွေးချယ်မှုထည့်ပြီး preview နှင့် PDF ခေါင်းစဉ်သို့ချိတ်ထားသည်။ PDF ဖိုင်အမည်ကို အဆင့်/အမည်နှင့် timestamp ပေါင်းထားသည်။
+- [x] Calculator နှင့် PDF ခေါင်းစဉ်မှ လျှောက်ထားမှုအမျိုးအစားရွေးချယ်မှုကို ဖယ်ထားသည်။ PDF ဖိုင်အမည်ကို အဆင့်/အမည်နှင့် timestamp ပေါင်းထားသည်။
 - [x] ထောက်ပံ့ကြေးကို calculator မှဖယ်ပြီး Settings တွင် effective date + လစဉ်ငွေ အဖြစ် local သိမ်းသည်။ Calculator က စတင်ရက်နှင့်ကိုက်ညီသော rate မှစ၍ rate change ရက်တိုင်းကာလခွဲတွက်သည်။
 - [x] Settings SafeAreaView အောက်ခံအစိမ်းရောင်ကို content နောက်ခံအရောင်နှင့်တူအောင်ပြင်ထားသည်။
 - [x] `expo-file-system` (SDK 58 compatible) သုံးပြီး Print မှ base64 PDF ကို app cache ထဲသို့ bytes အဖြစ်ရေးကာ အဲဒီဖိုင်ကို share လုပ်ရန်ပြင်ထားသည်။ အရင် cache-copy ကြိုးစားမှုကို user device က READ permission error ဖြင့်ပယ်ချခဲ့သည်။
@@ -90,14 +90,17 @@ Project root: `/Users/mac/Documents/Projects/Pension_Helper`
 - [ ] **Step 5 — Records/settings/backup/PIN:** Room မသုံးနိုင်သော RN app တွင် local persistence ကို Expo-compatible solution ဖြင့်ရွေးပါ (ဥပမာ expo-sqlite; အရင် SDK docs/compatibility စစ်ပါ)။ Records add/list/open/edit/delete/search; Settings persistence; JSON backup/import overwrite warning; optional PIN ကို hash လုပ်ပြီးသိမ်းရန်။
 - [ ] **Step 6 — Scanner:** အသုံးပြုသူက အတိအကျတောင်းမှသာ စတင်ရန်။ On-device document scanning/OCR, Burmese ကို manual review/edit, လူစစ်ဆေးပြီးမှသာ save။
 
-### နောက်ထပ်လိုအပ်ချက်များ (ဆွေးနွေးထားပြီး၊ မတည်ဆောက်ရသေး)
+### ဆွေးနွေးထားသော feature များနှင့် လုပ်ဆောင်မှုအခြေအနေ
 
-- [ ] **တစ်ဦးချင်း လစာနှုန်းပြောင်းလဲမှု:** အခြေခံ/ယခင် လစာနှုန်းတစ်ခုထည့်ပြီး `နောက်ထပ်လစာထည့်ရန်` ခလုတ်ဖြင့် လစာနှုန်းအသစ်နှင့် အကျုံးဝင်စတင်ရက် ထပ်ထည့်နိုင်ရန်။ ထည့်ထားသည့် နှုန်းထားများသည် ထိုတွက်ချက်မည့်လူတစ်ဦးတည်းအတွက်သာဖြစ်ပြီး Settings ထဲရှိ အများသုံး allowance history မဟုတ်ပါ။ နှုန်းအသစ်စတင်သည့်ရက်မှစ၍ ကာလခွဲတွက်ပြီး ထောက်ပံ့ကြေးနှင့်တူသောပုံစံဖြင့် calculation lines ပြရန်။
+- [x] **တစ်ဦးချင်း ယခင်လစာနှုန်းများ (ပထမအဆင့် code ပြီး):** Calculator ၏ ယခုလစာ label ဘေးရှိ `+` မှ ယခင်လစာနှုန်းနှင့် ၎င်း၏ အဆုံးရက်ကို ထည့်နိုင်သည်။ ကာလအစမှ ယခင်လစာ၏ အဆုံးရက်အထိ ထိုနှုန်းဖြင့်တွက်ပြီး နောက်နေ့မှ နောက်ယခင်လစာ (ရှိလျှင်) သို့မဟုတ် ယခုလစာကို သုံးတွက်သည်။ Lint/typecheck အောင်မြင်ပြီး ဖုန်းပေါ်တွင် အတည်ပြုရန် စောင့်နေသည်။
 - [ ] **အတွဲလိုက် သိမ်းဆည်း/ထုတ်ယူမှု:** လူတစ်ဦးချင်းစီ၏ တွက်ချက်မှုအချက်အလက်များကို သိမ်းဆည်းပြီး ရွေးထားသော အချက်အလက်များစွာကို PDF တစ်ဖိုင်နှင့် Print တစ်ကြိမ်တည်းဖြင့် စုပေါင်းထုတ်နိုင်ရန်။ တစ်ယောက်တွက်ချက်ပြီး တစ်ခါ PDF/Print ထုတ်သည့် လက်ရှိပုံစံတစ်ခုတည်းဖြင့် မကန့်သတ်ရန်။ စာမျက်နှာခွဲပုံနှင့် အတွဲရွေးချယ်ပုံကို implementation မတိုင်မီ ဆက်ဆွေးနွေးရန်။
 
 ## လုပ်ဆောင်မှုမှတ်တမ်း
 
+- ၂၀၂၆-၁၂-၁၄: မှတ်တမ်းများစာမျက်နှာမှ မှတ်တမ်းအများအပြားကို ရွေးချယ်ပြီး အတွဲလိုက် (Batch / Multi-page) PDF/Print ထုတ်နိုင်ရန် (`page-break-after: always`) ပြင်ဆင်ပြီး၊ Calculator မျက်နှာပြင်ရှိ သိမ်းဆည်းရန်/မျှဝေရန်/ပုံနှိပ်ရန် ခလုတ်များကို မျက်စိမနောက်စေရန် တစ်တန်းတည်း (Horizontal Group Row) ရှိ အိုင်ကွန်ပါ သပ်ရပ်သော ခလုတ်များအဖြစ် စုစည်းပေးလိုက်သည်။ `npx tsc --noEmit` နှင့် `npx expo lint` နှစ်ခုစလုံး Error မရှိအောင် အောင်မြင်သည်။
 - ၂၀၂၆-၁၂-၁၄: `calculationEngine.ts` တွင် partial line တစ်ကြောင်းစီ၏ divisor ကို ထိုလိုင်းစသည့်လ၏ စုစုပေါင်းရက်အရေအတွက်ဖြင့်တွက်အောင်ပြင်သည်။ UI/native files မပြင်ပါ။ `npx expo lint` နှင့် `npx tsc --noEmit` အောင်မြင်သည်။
+- ၂၀၂၆-၁၂-၁၄: Calculator ယခုလစာ label ၏ညာဘက်တွင် ယခင်လစာ ထည့်ရန် အသေးစား `+` ခလုတ်၊ ယခင်နှုန်းနှင့် အဆုံးရက် ထည့်သည့် form၊ ထည့်/ဖယ်ရှားနိုင်မှုကို ပြင်ဆင်သည်။ Engine သည် ယခင်နှုန်းကို သတ်မှတ်ထားသော အဆုံးရက်အထိတွက်ပြီး နောက်နေ့မှ နောက်ယခင်နှုန်း သို့မဟုတ် ယခုနှုန်းကို သုံးသည်။ `npx expo lint` နှင့် `npx tsc --noEmit` အောင်မြင်သည်။ ဖုန်းပေါ်တွင် စစ်ဆေးရန် user အတည်ပြုချက် စောင့်နေသည်။
+- ၂၀၂၆-၁၂-၁၄: Calculator/PDF မှ `လစာကျန်` နှင့် `နှစ်လွန်` အမျိုးအစားရွေးချယ်မှုကို ဖယ်ပြီး preview/PDF ခေါင်းစဉ်ကို `တွက်ချက်စာရင်း` ဟုပြောင်းသည်။ `npx expo lint` နှင့် `npx tsc --noEmit` အောင်မြင်သည်။
 - ၂၀၂၆-၁၂-၁၄: Local `./gradlew assembleRelease` အောင်မြင်ပြီး release APK ကို `android/app/build/outputs/apk/release/app-release.apk` တွင် ပြန်ထုတ်သည် (106,070,990 bytes; 07:13:26). Gradle `validateSigningRelease` အောင်မြင်သည်။ လက်ရှိ signing config သည် ယခင်မှတ်တမ်းအရ debug keystore ဖြစ်နိုင်သဖြင့် production distribution/update အတွက် သီးသန့် release keystore လိုအပ်သည်။ `apksigner` PATH တွင်မရှိသဖြင့် command-line signature verification မလုပ်နိုင်ခဲ့ပါ။
 
 - ၂၀၂၆-၁၂-၁၃: အလယ် tab ကို `ပြုပြင်ဆဲ` placeholder ပြောင်းပြီး fake scanner/OCR flow ဖယ်ထားသည်။ Logo asset အဖြစ် ရှိပြီးသား `assets/images/icon.png` ကို splash overlay နှင့် icon အတွက်သုံးထားသည်။ Android application ID `com.pensionhelper.mm` သတ်မှတ်သည်။ SDK 58 `expo-build-properties` မှ minSdk 26 သတ်မှတ်ပြီး `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA`, `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW`, external storage permissions များကို block လုပ်ထားသည်။ Android release APK ကို local Gradle `assembleRelease` ဖြင့် build အောင်မြင်သည်။ APK manifest စစ်ဆေးရာတွင် INTERNET permission မပါ၊ minSdk 26 ဖြစ်ကြောင်းအတည်ပြုသည်။ APK: `android/app/build/outputs/apk/release/app-release.apk` (106,068,110 bytes); debug keystore ဖြင့် signed ဖြစ်သည်။ Expo starter route တွင်ပျောက်နေသော asset import များကြောင့် release bundle မအောင်မြင်သဖြင့် starter explore page ကိုရိုးရှင်းစွာပြင်ခဲ့သည်။ နောက်ပိုင်း `npx expo lint` နှင့် `npx tsc --noEmit` နှစ်ခုလုံးအောင်မြင်သည်။

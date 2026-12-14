@@ -1,19 +1,337 @@
-import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import {
+  Alert,
+  FlatList,
+  Modal,
+  SafeAreaView as NativeSafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  deleteCalculationRecords,
+  getCalculationRecords,
+  type CalculationRecord,
+} from '@/utils/calculationRecords';
+import { generateAndSharePdf } from '@/utils/pdfGenerator';
 
-export default function ScanScreen() {
+export default function RecordsScreen() {
+  const [records, setRecords] = useState<CalculationRecord[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
+  const [activeRecord, setActiveRecord] = useState<CalculationRecord | null>(null);
+  const [isActionRunning, setIsActionRunning] = useState(false);
+  const actionLock = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+      getCalculationRecords()
+        .then((savedRecords) => {
+          if (isActive) setRecords(savedRecords);
+        })
+        .catch(() => {
+          if (isActive) Alert.alert('အမှား', 'မှတ်တမ်းများကို ဖတ်၍မရပါ။');
+        });
+      return () => {
+        isActive = false;
+      };
+    }, []),
+  );
+
+  const filteredRecords = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return records;
+    return records.filter((record) =>
+      record.rankAndName.toLocaleLowerCase().includes(query),
+    );
+  }, [records, search]);
+
+  const selectedRecords = useMemo(
+    () => records.filter((record) => selectedIds.includes(record.id)),
+    [records, selectedIds],
+  );
+
+  const toggleSelection = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((selectedId) => selectedId !== id) : [...current, id],
+    );
+  };
+
+  const runPdfAction = async (mode: 'share' | 'print', selected: CalculationRecord[]) => {
+    if (selected.length === 0) {
+      Alert.alert('မှတ်တမ်းရွေးပါ', 'PDF/Print ထုတ်ရန် အနည်းဆုံးမှတ်တမ်းတစ်ခု ရွေးပါ။');
+      return;
+    }
+    if (actionLock.current) return;
+
+    actionLock.current = true;
+    setIsActionRunning(true);
+    try {
+      await generateAndSharePdf(
+        selected.map(({ startDate, endDate, rankAndName, result }) => ({
+          startDate,
+          endDate,
+          rankAndName,
+          result,
+        })),
+        mode,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'အမှားဖြစ်ပွားပါသည်။';
+      Alert.alert(mode === 'share' ? 'PDF ထုတ်မရပါ' : 'Print မဖွင့်နိုင်ပါ', message);
+    } finally {
+      actionLock.current = false;
+      setIsActionRunning(false);
+    }
+  };
+
+  const removeRecords = async (ids: string[]) => {
+    try {
+      const remaining = await deleteCalculationRecords(ids);
+      setRecords(remaining);
+      setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
+      if (activeRecord && ids.includes(activeRecord.id)) setActiveRecord(null);
+    } catch {
+      Alert.alert('Алдаа', 'Сонгосон тэмдэглэлийг устгаж чадсангүй.');
+    }
+  };
+
+  const confirmDelete = (record: CalculationRecord) => {
+    Alert.alert(
+      'မှတ်တမ်းဖျက်ရန်',
+      `${record.rankAndName || 'အမည်မသိ'} ၏ မှတ်တမ်းကို ဖျက်မှာ သေချာပါသလား။`,
+      [
+        { text: 'မဖျက်ပါ', style: 'cancel' },
+        { text: 'ဖျက်မည်', style: 'destructive', onPress: () => void removeRecords([record.id]) },
+      ],
+    );
+  };
+
+  const confirmDeleteSelected = () => {
+    if (!selectedRecords.length) return;
+    Alert.alert(
+      'မှတ်တမ်းများဖျက်ရန်',
+      `ရွေးထားသော ${selectedRecords.length} ခုကို ဖျက်မှာ သေချာပါသလား။`,
+      [
+        { text: 'မဖျက်ပါ', style: 'cancel' },
+        { text: 'ဖျက်မည်', style: 'destructive', onPress: () => void removeRecords(selectedIds) },
+      ],
+    );
+  };
+
+  const renderRecord = ({ item }: { item: CalculationRecord }) => {
+    const isSelected = selectedIds.includes(item.id);
+    return (
+      <View style={[styles.recordCard, isSelected && styles.recordCardSelected]}>
+        <TouchableOpacity
+          style={styles.recordSelect}
+          onPress={() => toggleSelection(item.id)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: isSelected }}
+          accessibilityLabel={`${item.rankAndName || 'အမည်မသိ'} မှတ်တမ်းရွေးရန်`}
+        >
+          <Ionicons
+            name={isSelected ? 'checkbox' : 'square-outline'}
+            size={23}
+            color={isSelected ? '#1B5E20' : '#718078'}
+          />
+          <View style={styles.recordInfo}>
+            <Text style={styles.recordName} numberOfLines={1}>
+              {item.rankAndName.trim() || 'အမည်မသိ'}
+            </Text>
+            <Text style={styles.recordPeriod}>{item.startDate} မှ {item.endDate} အထိ</Text>
+            <Text style={styles.recordTotal}>စုစုပေါင်း {item.result.grandTotal}</Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.recordAction}
+          onPress={() => setActiveRecord(item)}
+          accessibilityRole="button"
+          accessibilityLabel="မှတ်တမ်းအသေးစိတ်ကြည့်ရန်"
+        >
+          <Ionicons name="eye-outline" size={20} color="#1B5E20" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.recordAction}
+          onPress={() => confirmDelete(item)}
+          accessibilityRole="button"
+          accessibilityLabel="မှတ်တမ်းဖျက်ရန်"
+        >
+          <Ionicons name="trash-outline" size={19} color="#B3261E" />
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <View style={styles.content}>
-        <View style={styles.iconWrap}>
-          <Ionicons name="construct-outline" size={42} color="#1B5E20" />
-        </View>
-        <Text style={styles.title}>ပြုပြင်ဆဲ</Text>
-        <Text style={styles.message}>
-          အမိန့်စာ စကန်ဖတ်ခြင်းလုပ်ဆောင်ချက်ကို နောက်အဆင့်တွင် ပြင်ဆင်ပါမည်။
-        </Text>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>တွက်ချက်မှုမှတ်တမ်းများ</Text>
+        <Text style={styles.headerSubtitle}>သိမ်းထားသောစာရင်းများကို အတွဲလိုက် PDF/Print ထုတ်နိုင်သည်</Text>
       </View>
+
+      <View style={styles.content}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search-outline" size={19} color="#68756C" />
+          <TextInput
+            style={styles.searchInput}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="အမည်ဖြင့် ရှာရန်"
+            placeholderTextColor="#858E88"
+            returnKeyType="search"
+          />
+          {!!search && (
+            <TouchableOpacity onPress={() => setSearch('')} accessibilityLabel="ရှာဖွေမှုရှင်းရန်">
+              <Ionicons name="close-circle" size={19} color="#858E88" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <View style={styles.selectionToolbar}>
+          <Text style={styles.selectionCount}>ရွေးထားသည် ({selectedIds.length})</Text>
+          <TouchableOpacity
+            onPress={() =>
+              setSelectedIds(
+                selectedIds.length === filteredRecords.length
+                  ? []
+                  : filteredRecords.map((record) => record.id),
+              )
+            }
+            disabled={filteredRecords.length === 0}
+          >
+            <Text style={[styles.toolbarAction, filteredRecords.length === 0 && styles.disabledText]}>
+              {selectedIds.length === filteredRecords.length && filteredRecords.length > 0
+                ? 'အားလုံးဖြုတ်ရန်'
+                : 'အားလုံးရွေးရန်'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <FlatList
+          data={filteredRecords}
+          keyExtractor={(record) => record.id}
+          renderItem={renderRecord}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <Ionicons name="documents-outline" size={42} color="#94A39A" />
+              <Text style={styles.emptyTitle}>
+                {search ? 'ကိုက်ညီသောမှတ်တမ်း မတွေ့ပါ။' : 'မှတ်တမ်း မရှိသေးပါ။'}
+              </Text>
+              <Text style={styles.emptyHint}>
+                {search ? 'အခြားအမည်ဖြင့် ရှာကြည့်ပါ။' : 'တွက်ချက်စာမျက်နှာမှာ တွက်ပြီး “မှတ်တမ်းသိမ်းမည်” ကိုနှိပ်ပါ။'}
+              </Text>
+            </View>
+          }
+        />
+      </View>
+
+      <View style={styles.footer}>
+        <TouchableOpacity
+          style={[styles.batchButton, styles.batchShareButton, !selectedIds.length && styles.buttonDisabled]}
+          onPress={() => void runPdfAction('share', selectedRecords)}
+          disabled={!selectedIds.length || isActionRunning}
+          accessibilityRole="button"
+        >
+          <Ionicons name="share-outline" size={19} color="#FFFFFF" />
+          <Text style={styles.batchShareText}>
+            {isActionRunning ? 'စာရွက်ပြင်ဆင်နေသည်…' : `PDF ထုတ်ရန် (${selectedIds.length})`}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.batchButton, styles.batchPrintButton, !selectedIds.length && styles.buttonDisabled]}
+          onPress={() => void runPdfAction('print', selectedRecords)}
+          disabled={!selectedIds.length || isActionRunning}
+          accessibilityRole="button"
+        >
+          <Ionicons name="print-outline" size={19} color="#1B5E20" />
+          <Text style={styles.batchPrintText}>Print ထုတ်ရန်</Text>
+        </TouchableOpacity>
+        {selectedIds.length > 0 && (
+          <TouchableOpacity
+            style={styles.deleteSelectedButton}
+            onPress={confirmDeleteSelected}
+            disabled={isActionRunning}
+            accessibilityRole="button"
+          >
+            <Ionicons name="trash-outline" size={18} color="#B3261E" />
+            <Text style={styles.deleteSelectedText}>ရွေးထားသည်ကို ဖျက်ရန်</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <Modal
+        visible={!!activeRecord}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setActiveRecord(null)}
+      >
+        <NativeSafeAreaView style={styles.modalSafeArea}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>တွက်ချက်မှုအသေးစိတ်</Text>
+            <TouchableOpacity onPress={() => setActiveRecord(null)}>
+              <Text style={styles.closeModalText}>ပိတ်ရန်</Text>
+            </TouchableOpacity>
+          </View>
+          {activeRecord && (
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              <View style={styles.detailCard}>
+                <Text style={styles.detailName}>{activeRecord.rankAndName.trim() || 'အမည်မသိ'}</Text>
+                <Text style={styles.detailPeriod}>{activeRecord.startDate} မှ {activeRecord.endDate} အထိ</Text>
+              </View>
+              <View style={styles.detailCard}>
+                <Text style={styles.detailSectionTitle}>ပင်စင် / လစာ</Text>
+                {activeRecord.result.penLines.map((line, index) => (
+                  <Text key={`pen-${index}`} style={styles.detailLine}>
+                    {line.startDate} မှ {line.endDate} · {line.formattedAmount}
+                  </Text>
+                ))}
+                <Text style={styles.detailSubtotal}>ပင်စင် စုစုပေါင်း · {activeRecord.result.penSubtotal}</Text>
+              </View>
+              <View style={styles.detailCard}>
+                <Text style={styles.detailSectionTitle}>ထောက်ပံ့ကြေး</Text>
+                {activeRecord.result.allowanceLines.map((line, index) => (
+                  <Text key={`allowance-${index}`} style={styles.detailLine}>
+                    {line.startDate} မှ {line.endDate} · {line.formattedAmount}
+                  </Text>
+                ))}
+                <Text style={styles.detailSubtotal}>ထောက်ပံ့ကြေး စုစုပေါင်း · {activeRecord.result.allowanceSubtotal}</Text>
+              </View>
+              <View style={styles.detailTotal}>
+                <Text style={styles.detailTotalLabel}>စုစုပေါင်း</Text>
+                <Text style={styles.detailTotalValue}>{activeRecord.result.grandTotal}</Text>
+              </View>
+              <View style={styles.detailActions}>
+                <TouchableOpacity
+                  style={[styles.batchButton, styles.batchShareButton]}
+                  onPress={() => void runPdfAction('share', [activeRecord])}
+                  disabled={isActionRunning}
+                >
+                  <Ionicons name="share-outline" size={19} color="#FFFFFF" />
+                  <Text style={styles.batchShareText}>ဤစာရွက်ကို PDF ထုတ်ရန်</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.batchButton, styles.batchPrintButton]}
+                  onPress={() => void runPdfAction('print', [activeRecord])}
+                  disabled={isActionRunning}
+                >
+                  <Ionicons name="print-outline" size={19} color="#1B5E20" />
+                  <Text style={styles.batchPrintText}>ဤစာရွက်ကို Print ထုတ်ရန်</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          )}
+        </NativeSafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -23,32 +341,273 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F2F4F3',
   },
+  header: {
+    backgroundColor: '#1B5E20',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  headerTitle: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: 'bold',
+  },
+  headerSubtitle: {
+    color: '#C8E6C9',
+    fontSize: 12,
+    marginTop: 3,
+  },
   content: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 28,
-    paddingBottom: 36,
+    paddingHorizontal: 14,
+    paddingTop: 14,
   },
-  iconWrap: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: '#E1EFE3',
+  searchBox: {
+    minHeight: 46,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
+    gap: 9,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#D9E1DB',
+    paddingHorizontal: 12,
   },
-  title: {
+  searchInput: {
+    flex: 1,
+    color: '#17211A',
+    fontSize: 14,
+    paddingVertical: 8,
+  },
+  selectionToolbar: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  selectionCount: {
+    color: '#4D5B51',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  toolbarAction: {
     color: '#1B5E20',
-    fontSize: 24,
+    fontSize: 13,
     fontWeight: '700',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  disabledText: {
+    color: '#9AA49D',
+  },
+  listContent: {
+    paddingBottom: 14,
+    flexGrow: 1,
+  },
+  recordCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E0E5E1',
+    borderRadius: 10,
+    marginBottom: 9,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+  },
+  recordCardSelected: {
+    borderColor: '#1B5E20',
+    backgroundColor: '#F2F8F3',
+  },
+  recordSelect: {
+    flex: 1,
+    minHeight: 66,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingLeft: 5,
+  },
+  recordInfo: {
+    flex: 1,
+    paddingVertical: 8,
+  },
+  recordName: {
+    color: '#1D2921',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  recordPeriod: {
+    color: '#68756C',
+    fontSize: 12,
+    marginTop: 3,
+  },
+  recordTotal: {
+    color: '#1B5E20',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  recordAction: {
+    width: 40,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyState: {
+    flex: 1,
+    minHeight: 260,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  emptyTitle: {
+    color: '#48554C',
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  emptyHint: {
+    color: '#79857D',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginTop: 6,
+  },
+  footer: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 10,
+    backgroundColor: '#F2F4F3',
+    borderTopWidth: 1,
+    borderTopColor: '#DCE3DD',
+  },
+  batchButton: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    marginBottom: 7,
+  },
+  batchShareButton: {
+    backgroundColor: '#0D47A1',
+  },
+  batchShareText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  batchPrintButton: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#A5D6A7',
+    borderWidth: 1,
+  },
+  batchPrintText: {
+    color: '#1B5E20',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  buttonDisabled: {
+    opacity: 0.55,
+  },
+  deleteSelectedButton: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  deleteSelectedText: {
+    color: '#B3261E',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  modalSafeArea: {
+    flex: 1,
+    backgroundColor: '#F2F4F3',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#1B5E20',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  modalTitle: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  closeModalText: {
+    color: '#C8E6C9',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalContent: {
+    padding: 14,
+    paddingBottom: 28,
+  },
+  detailCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 13,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E0E5E1',
+  },
+  detailName: {
+    color: '#1B5E20',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  detailPeriod: {
+    color: '#555F58',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  detailSectionTitle: {
+    color: '#1B5E20',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  detailLine: {
+    color: '#4F5A52',
+    fontSize: 13,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F2F0',
+  },
+  detailSubtotal: {
+    color: '#252D27',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 9,
+  },
+  detailTotal: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#A5D6A7',
+    borderWidth: 1,
+    borderRadius: 9,
+    padding: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     marginBottom: 10,
   },
-  message: {
-    color: '#46524A',
+  detailTotalLabel: {
+    color: '#1B5E20',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  detailTotalValue: {
+    color: '#1B5E20',
+    fontWeight: '700',
     fontSize: 16,
-    lineHeight: 25,
-    textAlign: 'center',
+  },
+  detailActions: {
+    marginTop: 2,
   },
 });

@@ -37,19 +37,32 @@ interface Signatory {
   name: string;
 }
 
-interface PdfOptions {
+export interface PdfOptions {
   startDate: string;
   endDate: string;
   rankAndName: string;
-  applicationType: 'လစာကျန်' | 'နှစ်လွန်';
   result: CalculationResult;
 }
 
-function createPdfFileName(rankAndName: string): string {
-  const safeName = rankAndName
-    .trim()
-    .replace(/[\/\\:*?"<>|\u0000-\u001F]/g, '_')
-    .replace(/\s+/g, '_') || 'အမည်မသိ';
+function createBatchPdfFileName(optionsList: PdfOptions[]): string {
+  if (optionsList.length === 1) {
+    const safeName = optionsList[0].rankAndName
+      .trim()
+      .replace(/[\/\\:*?"<>|\u0000-\u001F]/g, '_')
+      .replace(/\s+/g, '_') || 'အမည်မသိ';
+    const now = new Date();
+    const timestamp = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+      '-',
+      String(now.getHours()).padStart(2, '0'),
+      String(now.getMinutes()).padStart(2, '0'),
+      String(now.getSeconds()).padStart(2, '0'),
+      String(now.getMilliseconds()).padStart(3, '0'),
+    ].join('');
+    return `${safeName}-${timestamp}.pdf`;
+  }
   const now = new Date();
   const timestamp = [
     now.getFullYear(),
@@ -59,13 +72,12 @@ function createPdfFileName(rankAndName: string): string {
     String(now.getHours()).padStart(2, '0'),
     String(now.getMinutes()).padStart(2, '0'),
     String(now.getSeconds()).padStart(2, '0'),
-    String(now.getMilliseconds()).padStart(3, '0'),
   ].join('');
-  return `${safeName}-${timestamp}.pdf`;
+  return `Pension_Batch_${optionsList.length}_Persons-${timestamp}.pdf`;
 }
 
 export async function generateAndSharePdf(
-  options: PdfOptions,
+  options: PdfOptions | PdfOptions[],
   mode: 'share' | 'print' = 'share',
   onShareReady?: () => void,
 ) {
@@ -73,19 +85,19 @@ export async function generateAndSharePdf(
 
   isPdfActionInProgress = true;
   try {
-    await performPdfOperation(options, mode, onShareReady);
+    const optionsArray = Array.isArray(options) ? options : [options];
+    if (optionsArray.length === 0) return;
+    await performPdfOperation(optionsArray, mode, onShareReady);
   } finally {
     isPdfActionInProgress = false;
   }
 }
 
 async function performPdfOperation(
-  options: PdfOptions,
+  optionsList: PdfOptions[],
   mode: 'share' | 'print',
   onShareReady?: () => void,
 ) {
-  const { startDate, endDate, rankAndName, applicationType, result } = options;
-
   // Load signatories from storage if available
   let signatories: Signatory[] = [
     { id: '1', name: 'ဦးစိစစ်' },
@@ -108,7 +120,7 @@ async function performPdfOperation(
   const currentYear = toMyanmarDigits(now.getFullYear());
   const dateLine = `ရက်စွဲ  - &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-${currentMonth}-${currentYear}`;
 
-  const renderTableRows = (lines: typeof result.penLines) => {
+  const renderTableRows = (lines: CalculationResult['penLines']) => {
     return lines
       .map(
         (line) => `
@@ -122,6 +134,70 @@ async function performPdfOperation(
       .join('');
   };
 
+  const pagesHtml = optionsList
+    .map((options, index) => {
+      const { startDate, endDate, rankAndName, result } = options;
+      const isLast = index === optionsList.length - 1;
+
+      return `
+      <div class="page-container" ${!isLast ? 'style="page-break-after: always; break-after: page;"' : ''}>
+        <div class="header-right">${dateLine}</div>
+
+        <div class="title-line">${rankAndName} ၏ တွက်ချက်စာရင်း</div>
+
+        <div class="period-bold">
+          ${startDate} ရက်နေ့မှ ${endDate} ရက်နေ့အထိ
+        </div>
+
+        <div class="section-heading">၁။ ပင်စင် / လစာ</div>
+        <table>
+          ${renderTableRows(result.penLines)}
+        </table>
+        <table class="subtotal-table">
+          <tr>
+            <td style="width: 40%; text-align: left; padding: 4px 0;">ပင်စင် စုစုပေါင်း</td>
+            <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
+            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.penSubtotal}</td>
+          </tr>
+        </table>
+
+        <div class="section-heading" style="margin-top: 20px;">၂။ ထောက်ပံ့ကြေး</div>
+        <table>
+          ${renderTableRows(result.allowanceLines)}
+        </table>
+        <table class="subtotal-table">
+          <tr>
+            <td style="width: 40%; text-align: left; padding: 4px 0;">ထောက်ပံ့ကြေး စုစုပေါင်း</td>
+            <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
+            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.allowanceSubtotal}</td>
+          </tr>
+        </table>
+
+        <table class="grand-total-table">
+          <tr>
+            <td style="width: 40%; text-align: left; padding: 6px 0;">စုစုပေါင်း ခွင့်ပြုငွေ</td>
+            <td style="width: 40%; text-align: right; padding: 6px 0;"></td>
+            <td style="width: 20%; text-align: right; padding: 6px 0;">${result.grandTotal}</td>
+          </tr>
+        </table>
+
+        <div class="signatories-container">
+          ${signatories
+            .map(
+              (sig) => `
+            <div class="signatory-box">
+              <br><br><br>
+              <div>${sig.name || 'အမည်'}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+    })
+    .join('');
+
   const htmlContent = `
     <!DOCTYPE html>
     <html>
@@ -132,11 +208,14 @@ async function performPdfOperation(
             font-family: 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
             font-size: 14px;
             color: #000;
+            margin: 0;
+            padding: 0;
+          }
+          .page-container {
             padding: 40px;
-            line-height: 1.6;
+            box-sizing: border-box;
             position: relative;
             min-height: 100vh;
-            box-sizing: border-box;
           }
           .header-right {
             text-align: right;
@@ -147,12 +226,6 @@ async function performPdfOperation(
             font-weight: bold;
             font-size: 16px;
             margin-bottom: 15px;
-          }
-          .info-section {
-            margin-bottom: 20px;
-          }
-          .info-row {
-            margin-bottom: 4px;
           }
           .period-bold {
             font-weight: bold;
@@ -206,60 +279,7 @@ async function performPdfOperation(
         </style>
       </head>
       <body>
-        <div class="header-right">${dateLine}</div>
-
-        <div class="title-line">${rankAndName || ''} ၏ ${applicationType} လျှောက်ထားခြင်း</div>
-
-
-
-        <div class="period-bold">
-          ${startDate} ရက်နေ့မှ ${endDate} ရက်နေ့အထိ
-        </div>
-
-        <div class="section-heading">၁။ ပင်စင် / လစာ</div>
-        <table>
-          ${renderTableRows(result.penLines)}
-        </table>
-        <table class="subtotal-table">
-          <tr>
-            <td style="width: 40%; text-align: left; padding: 4px 0;">ပင်စင် စုစုပေါင်း</td>
-            <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
-            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.penSubtotal}</td>
-          </tr>
-        </table>
-
-        <div class="section-heading" style="margin-top: 20px;">၂။ ထောက်ပံ့ကြေး</div>
-        <table>
-          ${renderTableRows(result.allowanceLines)}
-        </table>
-        <table class="subtotal-table">
-          <tr>
-            <td style="width: 40%; text-align: left; padding: 4px 0;">ထောက်ပံ့ကြေး စုစုပေါင်း</td>
-            <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
-            <td style="width: 20%; text-align: right; padding: 4px 0;">${result.allowanceSubtotal}</td>
-          </tr>
-        </table>
-
-        <table class="grand-total-table">
-          <tr>
-            <td style="width: 40%; text-align: left; padding: 6px 0;">စုစုပေါင်း ခွင့်ပြုငွေ</td>
-            <td style="width: 40%; text-align: right; padding: 6px 0;"></td>
-            <td style="width: 20%; text-align: right; padding: 6px 0;">${result.grandTotal}</td>
-          </tr>
-        </table>
-
-        <div class="signatories-container">
-          ${signatories
-            .map(
-              (sig) => `
-            <div class="signatory-box">
-              <br><br><br>
-              <div>${sig.name || 'အမည်'}</div>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
+        ${pagesHtml}
       </body>
     </html>
   `;
@@ -279,7 +299,7 @@ async function performPdfOperation(
       throw new Error('PDF ဖိုင်အချက်အလက်ကို မရရှိပါ။');
     }
 
-    const shareablePdf = new File(Paths.cache, createPdfFileName(rankAndName));
+    const shareablePdf = new File(Paths.cache, createBatchPdfFileName(optionsList));
     shareablePdf.create();
     await shareablePdf.write(decodeBase64(generatedPdf.base64));
 

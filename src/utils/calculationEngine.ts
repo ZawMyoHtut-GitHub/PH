@@ -21,6 +21,12 @@ export interface CalculationResult {
   grandTotal: string;
 }
 
+export interface PenRateChange {
+  id: string;
+  endDate: string;
+  monthlyRate: number;
+}
+
 function getDaysInMonth(year: number, monthIndex: number): number {
   return new Date(year, monthIndex + 1, 0).getDate();
 }
@@ -103,6 +109,7 @@ export function calculateArrears(
   endDateStr: string,
   monthlyPenRate: number,
   allowanceRates: AllowanceRate[],
+  penRateChanges: PenRateChange[] = [],
 ): CalculationResult {
   const startDate = parseDate(startDateStr);
   const endDate = parseDate(endDateStr);
@@ -114,7 +121,7 @@ export function calculateArrears(
     throw new Error('ပင်စင် / လစာနှုန်းထား မမှန်ပါ။');
   }
 
-  const penLines = calculateLinesForRate(startDate, endDate, monthlyPenRate);
+  const penLines = calculatePenRateLines(startDate, endDate, monthlyPenRate, penRateChanges);
   const allowanceLines = calculateAllowanceLines(startDate, endDate, allowanceRates);
 
   const penSubtotalNum = roundMoney(penLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
@@ -128,6 +135,53 @@ export function calculateArrears(
     allowanceSubtotal: formatAmount(allowanceSubtotalNum),
     grandTotal: formatAmount(grandTotalNum),
   };
+}
+
+function calculatePenRateLines(
+  startDate: Date,
+  endDate: Date,
+  currentRate: number,
+  previousSalaries: PenRateChange[],
+): CalculationLine[] {
+  const sortedSalaries = previousSalaries
+    .map((salary) => ({
+      ...salary,
+      endDateValue: parseDate(salary.endDate),
+    }))
+    .sort((left, right) => dateOnlyCompare(left.endDateValue, right.endDateValue));
+
+  for (let index = 0; index < sortedSalaries.length; index += 1) {
+    const salary = sortedSalaries[index];
+    if (!Number.isFinite(salary.monthlyRate) || salary.monthlyRate < 0) {
+      throw new Error('ယခင်လစာနှုန်းထား မမှန်ပါ။');
+    }
+    if (salary.endDateValue < startDate || salary.endDateValue > endDate) {
+      throw new Error('ယခင်လစာ၏ အဆုံးရက်သည် တွက်မည့်ကာလအတွင်း ဖြစ်ရပါမည်။');
+    }
+    if (
+      index > 0 &&
+      dateOnlyCompare(sortedSalaries[index - 1].endDateValue, salary.endDateValue) === 0
+    ) {
+      throw new Error('ယခင်လစာများ၏ အဆုံးရက် ထပ်နေပါသည်။');
+    }
+  }
+
+  const lines: CalculationLine[] = [];
+  let segmentStart = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+
+  for (const previousSalary of sortedSalaries) {
+    lines.push(...calculateLinesForRate(
+      segmentStart,
+      previousSalary.endDateValue,
+      previousSalary.monthlyRate,
+    ));
+    segmentStart = addDays(previousSalary.endDateValue, 1);
+  }
+
+  if (segmentStart <= endDate) {
+    lines.push(...calculateLinesForRate(segmentStart, endDate, currentRate));
+  }
+  return lines;
 }
 
 function calculateAllowanceLines(
