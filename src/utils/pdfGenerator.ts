@@ -143,7 +143,7 @@ async function performPdfOperation(
       <div class="page-container" ${!isLast ? 'style="page-break-after: always; break-after: page;"' : ''}>
         <div class="header-right">${dateLine}</div>
 
-        <div class="title-line">${rankAndName} ၏ တွက်ချက်စာရင်း</div>
+        <div class="title-line">${rankAndName||"-----------------------------"} ၏ တွက်ချက်စာရင်း</div>
 
         <div class="period-bold">
           ${startDate} ရက်နေ့မှ ${endDate} ရက်နေ့အထိ

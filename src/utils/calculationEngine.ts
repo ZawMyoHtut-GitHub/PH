@@ -25,6 +25,7 @@ export interface PenRateChange {
   id: string;
   endDate: string;
   monthlyRate: number;
+  includeAllowance?: boolean;
 }
 
 function getDaysInMonth(year: number, monthIndex: number): number {
@@ -121,32 +122,11 @@ export function calculateArrears(
     throw new Error('ပင်စင် / လစာနှုန်းထား မမှန်ပါ။');
   }
 
-  const penLines = calculatePenRateLines(startDate, endDate, monthlyPenRate, penRateChanges);
-  const allowanceLines = calculateAllowanceLines(startDate, endDate, allowanceRates);
-
-  const penSubtotalNum = roundMoney(penLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
-  const allowanceSubtotalNum = roundMoney(allowanceLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
-  const grandTotalNum = roundMoney(penSubtotalNum + allowanceSubtotalNum);
-
-  return {
-    penLines,
-    penSubtotal: formatAmount(penSubtotalNum),
-    allowanceLines,
-    allowanceSubtotal: formatAmount(allowanceSubtotalNum),
-    grandTotal: formatAmount(grandTotalNum),
-  };
-}
-
-function calculatePenRateLines(
-  startDate: Date,
-  endDate: Date,
-  currentRate: number,
-  previousSalaries: PenRateChange[],
-): CalculationLine[] {
-  const sortedSalaries = previousSalaries
+  const sortedSalaries = penRateChanges
     .map((salary) => ({
       ...salary,
       endDateValue: parseDate(salary.endDate),
+      includeAllowance: salary.includeAllowance ?? true,
     }))
     .sort((left, right) => dateOnlyCompare(left.endDateValue, right.endDateValue));
 
@@ -166,25 +146,40 @@ function calculatePenRateLines(
     }
   }
 
-  const lines: CalculationLine[] = [];
+  const penLines: CalculationLine[] = [];
+  const allowanceLines: CalculationLine[] = [];
   let segmentStart = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
 
   for (const previousSalary of sortedSalaries) {
-    lines.push(...calculateLinesForRate(
-      segmentStart,
-      previousSalary.endDateValue,
-      previousSalary.monthlyRate,
-    ));
-    segmentStart = addDays(previousSalary.endDateValue, 1);
+    const segEnd = previousSalary.endDateValue;
+    penLines.push(...calculateLinesForRate(segmentStart, segEnd, previousSalary.monthlyRate));
+    if (previousSalary.includeAllowance) {
+      allowanceLines.push(...calculateAllowanceLinesForSegment(segmentStart, segEnd, allowanceRates));
+    }
+    segmentStart = addDays(segEnd, 1);
   }
 
   if (segmentStart <= endDate) {
-    lines.push(...calculateLinesForRate(segmentStart, endDate, currentRate));
+    penLines.push(...calculateLinesForRate(segmentStart, endDate, monthlyPenRate));
+    allowanceLines.push(...calculateAllowanceLinesForSegment(segmentStart, endDate, allowanceRates));
   }
-  return lines;
+
+  const penSubtotalNum = roundMoney(penLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
+  const allowanceSubtotalNum = roundMoney(allowanceLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
+  const grandTotalNum = roundMoney(penSubtotalNum + allowanceSubtotalNum);
+
+  return {
+    penLines,
+    penSubtotal: formatAmount(penSubtotalNum),
+    allowanceLines,
+    allowanceSubtotal: formatAmount(allowanceSubtotalNum),
+    grandTotal: formatAmount(grandTotalNum),
+  };
 }
 
-function calculateAllowanceLines(
+
+
+function calculateAllowanceLinesForSegment(
   startDate: Date,
   endDate: Date,
   allowanceRates: AllowanceRate[],

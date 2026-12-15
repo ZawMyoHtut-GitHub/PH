@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -61,6 +62,7 @@ export default function CalculatorScreen() {
   const [previousSalaries, setPreviousSalaries] = useState<PenRateChange[]>([]);
   const [isAddingPenRate, setIsAddingPenRate] = useState(false);
   const [newPreviousSalaryRate, setNewPreviousSalaryRate] = useState('');
+  const [newPreviousSalaryIncludeAllowance, setNewPreviousSalaryIncludeAllowance] = useState(true);
   const [newPreviousSalaryEndDate, setNewPreviousSalaryEndDate] = useState<Date>(() => parseDateToObj('01-02-26'));
   const [showPreviousSalaryDatePicker, setShowPreviousSalaryDatePicker] = useState(false);
 
@@ -188,11 +190,13 @@ export default function CalculatorScreen() {
       id: Date.now().toString(),
       endDate: previousSalaryEndDate,
       monthlyRate,
+      includeAllowance: newPreviousSalaryIncludeAllowance,
     }].sort((left, right) =>
       parseDateToObj(left.endDate).getTime() - parseDateToObj(right.endDate).getTime(),
     );
     setPreviousSalaries(updated);
     setNewPreviousSalaryRate('');
+    setNewPreviousSalaryIncludeAllowance(true);
     setIsAddingPenRate(false);
     setResult(null);
   };
@@ -206,7 +210,7 @@ export default function CalculatorScreen() {
     setShowStartPicker(Platform.OS === 'ios');
     if (selectedDate) {
       setStartDateObj(selectedDate);
-      const formatted = formatDateToString(selectedDate,true);
+      const formatted = formatDateToString(selectedDate);
       setStartDate(formatted);
       setResult(null);
     }
@@ -307,7 +311,7 @@ export default function CalculatorScreen() {
                 <View style={styles.previousSalaryDetails}>
                   <Text style={styles.previousSalaryTitle}>ယခင်လစာ {index + 1}</Text>
                   <Text style={styles.previousSalaryEndDate}>
-                    {salary.monthlyRate.toLocaleString('en-US')}/- · {salary.endDate} အထိ
+                    {salary.monthlyRate.toLocaleString('en-US')}/- · {salary.endDate} အထိ {salary.includeAllowance === false ? '(ထောက်ပံ့ကြေး မပါ)' : ''}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -350,6 +354,15 @@ export default function CalculatorScreen() {
                     onChange={onPreviousSalaryDateChange}
                   />
                 )}
+                <View style={styles.switchRow}>
+                  <Text style={styles.label}>ဤကာလအတွက် ထောက်ပံ့ကြေး ထည့်တွက်ရန်</Text>
+                  <Switch
+                    value={newPreviousSalaryIncludeAllowance}
+                    onValueChange={setNewPreviousSalaryIncludeAllowance}
+                    trackColor={{ false: '#CCCCCC', true: '#A5D6A7' }}
+                    thumbColor={newPreviousSalaryIncludeAllowance ? '#1B5E20' : '#f4f3f4'}
+                  />
+                </View>
                 <View style={styles.previousSalaryFormActions}>
                   <TouchableOpacity
                     style={styles.cancelPreviousSalaryButton}
@@ -656,6 +669,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#DCE8DD',
     marginBottom: 10,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    marginBottom: 4,
   },
   penRateAmountLabel: {
     marginTop: 10,
