@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -181,6 +182,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar style="light" />
       <View style={styles.header}>
         <Text style={styles.headerTitle}>ဆက်တင်များ (Settings)</Text>
         <Text style={styles.headerSubtitle}>အထွေထွေ ဆက်တင်များ</Text>
@@ -446,10 +448,10 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F2F4F3',
+    backgroundColor: '#1565C0',
   },
   header: {
-    backgroundColor: '#1B5E20',
+    backgroundColor: '#1565C0',
     paddingVertical: 14,
     paddingHorizontal: 16,
     alignItems: 'center',
@@ -460,14 +462,14 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   headerSubtitle: {
-    color: '#C8E6C9',
+    color: '#BBDEFB',
     fontSize: 12,
     marginTop: 2,
   },
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
-    backgroundColor: '#F2F4F3',
+    backgroundColor: '#F8FAFC',
   },
   card: {
     backgroundColor: '#FFFFFF',
@@ -483,7 +485,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#1B5E20',
+    color: '#1565C0',
     marginBottom: 6,
   },
   label: {
@@ -513,7 +515,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   menuIconBox: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: '#E3F2FD',
     borderRadius: 8,
     padding: 8,
     marginRight: 12,
@@ -531,7 +533,7 @@ const styles = StyleSheet.create({
   aboutText: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#1B5E20',
+    color: '#1565C0',
     marginTop: 4,
   },
   aboutVersion: {
@@ -551,7 +553,7 @@ const styles = StyleSheet.create({
   developerSectionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1B5E20',
+    color: '#1565C0',
     marginBottom: 7,
   },
   developerProfile: {
@@ -579,17 +581,17 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontWeight: '600',
-    color: '#1B5E20',
+    color: '#1565C0',
   },
   modalSafe: {
     flex: 1,
-    backgroundColor: '#F2F4F3',
+    backgroundColor: '#F8FAFC',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#1B5E20',
+    backgroundColor: '#1565C0',
     paddingVertical: 14,
     paddingHorizontal: 16,
   },
@@ -599,7 +601,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   closeText: {
-    color: '#C8E6C9',
+    color: '#BBDEFB',
     fontSize: 16,
     fontWeight: 'bold',
   },
@@ -613,21 +615,21 @@ const styles = StyleSheet.create({
   datePickerButton: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: '#C8E6C9',
+    borderColor: '#90CAF9',
     borderRadius: 8,
     paddingHorizontal: 12,
-    backgroundColor: '#F1F8F5',
+    backgroundColor: '#F5F9FF',
     flexDirection: 'row',
     alignItems: 'center',
   },
   datePickerButtonText: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontSize: 15,
     fontWeight: 'bold',
   },
   rateAddButton: {
     minHeight: 48,
-    backgroundColor: '#1B5E20',
+    backgroundColor: '#1565C0',
     borderRadius: 8,
     paddingHorizontal: 16,
     marginTop: 4,
@@ -659,7 +661,7 @@ const styles = StyleSheet.create({
   rateRecordAmount: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#1B5E20',
+    color: '#1565C0',
     marginTop: 2,
   },
   rateRecordRange: {
@@ -686,7 +688,7 @@ const styles = StyleSheet.create({
     color: '#111111',
   },
   addButton: {
-    backgroundColor: '#1B5E20',
+    backgroundColor: '#1565C0',
     borderRadius: 8,
     paddingHorizontal: 16,
     flexDirection: 'row',
@@ -723,7 +725,7 @@ const styles = StyleSheet.create({
   itemIndex: {
     fontSize: 13,
     fontWeight: 'bold',
-    color: '#1B5E20',
+    color: '#1565C0',
     marginRight: 10,
   },
   itemName: {
@@ -736,7 +738,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionIconButton: {
-    backgroundColor: '#E8F5E9',
+    backgroundColor: '#E3F2FD',
     borderRadius: 8,
     padding: 8,
     justifyContent: 'center',

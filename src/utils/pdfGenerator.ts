@@ -84,11 +84,16 @@ export async function generateAndSharePdf(
   if (isPdfActionInProgress) return;
 
   isPdfActionInProgress = true;
+  const safetyTimer = setTimeout(() => {
+    isPdfActionInProgress = false;
+  }, 25000);
+
   try {
     const optionsArray = Array.isArray(options) ? options : [options];
     if (optionsArray.length === 0) return;
     await performPdfOperation(optionsArray, mode, onShareReady);
   } finally {
+    clearTimeout(safetyTimer);
     isPdfActionInProgress = false;
   }
 }
@@ -175,7 +180,7 @@ async function performPdfOperation(
         </table>
 
         ${result.miscItems && result.miscItems.length > 0 ? `
-          <div class="section-heading" style="margin-top: 20px;">၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</div>
+          <div class="section-heading" style="margin-top: 20px;">၃။ အခြား</div>
           <table>
             ${result.miscItems.map(item => `
               <tr>
@@ -187,7 +192,7 @@ async function performPdfOperation(
           </table>
           <table class="subtotal-table">
             <tr>
-              <td style="width: 40%; text-align: left; padding: 4px 0;">ထပ်ဆောင်းငွေ စုစုပေါင်း</td>
+              <td style="width: 40%; text-align: left; padding: 4px 0;">အခြားသောငွေ စုစုပေါင်း</td>
               <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
               <td style="width: 20%; text-align: right; padding: 4px 0;">${result.miscSubtotal}</td>
             </tr>

@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   title: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontSize: 22,
     fontWeight: '700',
     marginBottom: 12,

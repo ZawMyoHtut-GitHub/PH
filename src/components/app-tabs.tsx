@@ -20,8 +20,8 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="scan">
-        <NativeTabs.Trigger.Label>ပြုပြင်ဆဲ</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={<VectorIcon family={Ionicons} name="construct-outline" />} />
+        <NativeTabs.Trigger.Label>စာရင်းများ</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={<VectorIcon family={Ionicons} name="file-tray-full-outline" />} />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">

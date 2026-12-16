@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   deleteCalculationRecords,
@@ -73,6 +74,11 @@ export default function RecordsScreen() {
 
     actionLock.current = true;
     setIsActionRunning(true);
+    const safetyTimer = setTimeout(() => {
+      actionLock.current = false;
+      setIsActionRunning(false);
+    }, 5000);
+
     try {
       await generateAndSharePdf(
         selected.map(({ startDate, endDate, rankAndName, result }) => ({
@@ -87,6 +93,7 @@ export default function RecordsScreen() {
       const message = error instanceof Error ? error.message : 'အမှားဖြစ်ပွားပါသည်။';
       Alert.alert(mode === 'share' ? 'PDF ထုတ်မရပါ' : 'Print မဖွင့်နိုင်ပါ', message);
     } finally {
+      clearTimeout(safetyTimer);
       actionLock.current = false;
       setIsActionRunning(false);
     }
@@ -172,6 +179,7 @@ export default function RecordsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar style="light" />
       <View style={styles.header}>
         <Text style={styles.headerTitle}>တွက်ချက်မှုမှတ်တမ်းများ</Text>
         <Text style={styles.headerSubtitle}>သိမ်းထားသောစာရင်းများကို အတွဲလိုက် PDF/Print ထုတ်နိုင်သည်</Text>
@@ -339,10 +347,10 @@ export default function RecordsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F2F4F3',
+    backgroundColor: '#1565C0',
   },
   header: {
-    backgroundColor: '#1B5E20',
+    backgroundColor: '#1565C0',
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
@@ -352,7 +360,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   headerSubtitle: {
-    color: '#C8E6C9',
+    color: '#BBDEFB',
     fontSize: 12,
     marginTop: 3,
   },
@@ -360,6 +368,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 14,
     paddingTop: 14,
+    backgroundColor:'#ffffff',
   },
   searchBox: {
     minHeight: 46,
@@ -390,7 +399,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   toolbarAction: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontSize: 13,
     fontWeight: '700',
     paddingVertical: 8,
@@ -415,8 +424,8 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   recordCardSelected: {
-    borderColor: '#1B5E20',
-    backgroundColor: '#F2F8F3',
+    borderColor: '#1565C0',
+    backgroundColor: '#E3F2FD',
   },
   recordSelect: {
     flex: 1,
@@ -441,7 +450,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   recordTotal: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontSize: 13,
     fontWeight: '700',
     marginTop: 3,
@@ -492,7 +501,7 @@ const styles = StyleSheet.create({
     marginBottom: 7,
   },
   batchShareButton: {
-    backgroundColor: '#0D47A1',
+    backgroundColor: '#1565C0',
   },
   batchShareText: {
     color: '#FFFFFF',
@@ -500,12 +509,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   batchPrintButton: {
-    backgroundColor: '#E8F5E9',
-    borderColor: '#A5D6A7',
+    backgroundColor: '#E3F2FD',
+    borderColor: '#90CAF9',
     borderWidth: 1,
   },
   batchPrintText: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -532,7 +541,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#1B5E20',
+    backgroundColor: '#1565C0',
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
@@ -542,7 +551,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   closeModalText: {
-    color: '#C8E6C9',
+    color: '#BBDEFB',
     fontSize: 14,
     fontWeight: '700',
   },
@@ -559,7 +568,7 @@ const styles = StyleSheet.create({
     borderColor: '#E0E5E1',
   },
   detailName: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -569,7 +578,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   detailSectionTitle: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 6,
@@ -588,8 +597,8 @@ const styles = StyleSheet.create({
     marginTop: 9,
   },
   detailTotal: {
-    backgroundColor: '#E8F5E9',
-    borderColor: '#A5D6A7',
+    backgroundColor: '#E3F2FD',
+    borderColor: '#90CAF9',
     borderWidth: 1,
     borderRadius: 9,
     padding: 14,
@@ -598,12 +607,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   detailTotalLabel: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontWeight: '700',
     fontSize: 15,
   },
   detailTotalValue: {
-    color: '#1B5E20',
+    color: '#1565C0',
     fontWeight: '700',
     fontSize: 16,
   },
