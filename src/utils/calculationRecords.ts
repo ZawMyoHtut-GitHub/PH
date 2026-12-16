@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AllowanceRate } from './allowanceRates';
-import type { CalculationResult, PenRateChange } from './calculationEngine';
+import type { CalculationResult, PenRateChange, MiscItem } from './calculationEngine';
 
 const STORAGE_KEY = 'PENSION_HELPER_CALCULATION_RECORDS';
 
@@ -13,6 +13,7 @@ export interface CalculationRecord {
   monthlyPenRate: number;
   previousSalaries: PenRateChange[];
   allowanceRates: AllowanceRate[];
+  miscItems?: MiscItem[];
   result: CalculationResult;
 }
 

@@ -129,6 +129,7 @@ async function performPdfOperation(
         <td style="width: 40%; text-align: right; padding: 4px 0; padding-right: 12px; white-space: nowrap;">${line.isFullMonth ? `${line.description} × ${line.rate.toLocaleString()}` : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`} =</td>
         <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${line.formattedAmount}</td>
       </tr>
+      ${line.breakdownNote ? `<tr><td colspan="3" style="font-size: 12px; color: #555; padding-left: 14px; padding-bottom: 4px;">(${line.breakdownNote})</td></tr>` : ''}
     `
       )
       .join('');
@@ -172,6 +173,26 @@ async function performPdfOperation(
             <td style="width: 20%; text-align: right; padding: 4px 0;">${result.allowanceSubtotal}</td>
           </tr>
         </table>
+
+        ${result.miscItems && result.miscItems.length > 0 ? `
+          <div class="section-heading" style="margin-top: 20px;">၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</div>
+          <table>
+            ${result.miscItems.map(item => `
+              <tr>
+                <td style="width: 40%; text-align: left; padding: 4px 0;">• ${item.label}</td>
+                <td style="width: 40%; text-align: right; padding: 4px 0; padding-right: 12px; white-space: nowrap;">(${item.operator})</td>
+                <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${item.amount.toLocaleString()}</td>
+              </tr>
+            `).join('')}
+          </table>
+          <table class="subtotal-table">
+            <tr>
+              <td style="width: 40%; text-align: left; padding: 4px 0;">ထပ်ဆောင်းငွေ စုစုပေါင်း</td>
+              <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
+              <td style="width: 20%; text-align: right; padding: 4px 0;">${result.miscSubtotal}</td>
+            </tr>
+          </table>
+        ` : ''}
 
         <table class="grand-total-table">
           <tr>

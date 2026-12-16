@@ -15,8 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { calculateArrears } from '@/utils/calculationEngine';
-import type { CalculationResult, PenRateChange } from '@/utils/calculationEngine';
+import { calculateArrears, evaluateBreakdown } from '@/utils/calculationEngine';
+import type { CalculationResult, PenRateChange, BreakdownItem, MiscItem } from '@/utils/calculationEngine';
 import { ALLOWANCE_RATES_STORAGE_KEY } from '@/utils/allowanceRates';
 import type { AllowanceRate } from '@/utils/allowanceRates';
 import { generateAndSharePdf } from '@/utils/pdfGenerator';
@@ -66,10 +66,79 @@ export default function CalculatorScreen() {
   const [newPreviousSalaryEndDate, setNewPreviousSalaryEndDate] = useState<Date>(() => parseDateToObj('01-02-26'));
   const [showPreviousSalaryDatePicker, setShowPreviousSalaryDatePicker] = useState(false);
 
+  // Miscellaneous items (ဆုငွေ / ထပ်ဆောင်းငွေများ)
+  const [miscItems, setMiscItems] = useState<MiscItem[]>([]);
+  const [isAddingMisc, setIsAddingMisc] = useState(false);
+  const [miscLabel, setMiscLabel] = useState('');
+  const [miscAmount, setMiscAmount] = useState('');
+  const [miscOperator, setMiscOperator] = useState<'+' | '-' | '*' | '/'>(
+    '-',
+  );
+
+  // Previous salary breakdown states
+  const [showBreakdownEditor, setShowBreakdownEditor] = useState(false);
+  const [breakdownItems, setBreakdownItems] = useState<BreakdownItem[]>([]);
+  const [breakdownLabel, setBreakdownLabel] = useState('');
+  const [breakdownAmount, setBreakdownAmount] = useState('');
+  const [breakdownOperator, setBreakdownOperator] = useState<'+' | '-' | '*' | '/'>(
+    '+',
+  );
+
   const [result, setResult] = useState<CalculationResult | null>(null);
   const [calculatedAllowanceRates, setCalculatedAllowanceRates] = useState<AllowanceRate[]>([]);
   const [isSavingRecord, setIsSavingRecord] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const addBreakdownItem = () => {
+    const amt = Number(breakdownAmount.replace(/,/g, '').trim());
+    if (!breakdownLabel.trim() || !Number.isFinite(amt) || amt < 0) {
+      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'အမျိုးအမည်နှင့် ငွေပမာဏကို မှန်ကန်စွာထည့်ပါ။');
+      return;
+    }
+    const newItem: BreakdownItem = {
+      id: Date.now().toString(),
+      label: breakdownLabel.trim(),
+      amount: amt,
+      operator: breakdownOperator,
+    };
+    const updated = [...breakdownItems, newItem];
+    setBreakdownItems(updated);
+    setBreakdownLabel('');
+    setBreakdownAmount('');
+    const evaluated = evaluateBreakdown(updated, 0);
+    setNewPreviousSalaryRate(String(evaluated));
+  };
+
+  const removeBreakdownItem = (id: string) => {
+    const updated = breakdownItems.filter((item) => item.id !== id);
+    setBreakdownItems(updated);
+    const evaluated = evaluateBreakdown(updated, 0);
+    setNewPreviousSalaryRate(String(evaluated));
+  };
+
+  const addMiscItem = () => {
+    const amt = Number(miscAmount.replace(/,/g, '').trim());
+    if (!miscLabel.trim() || !Number.isFinite(amt) || amt < 0) {
+      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'အမျိုးအမည်နှင့် ငွေပမာဏကို မှန်ကန်စွာထည့်ပါ။');
+      return;
+    }
+    const newItem: MiscItem = {
+      id: Date.now().toString(),
+      label: miscLabel.trim(),
+      amount: amt,
+      operator: miscOperator,
+    };
+    setMiscItems([...miscItems, newItem]);
+    setMiscLabel('');
+    setMiscAmount('');
+    setIsAddingMisc(false);
+    setResult(null);
+  };
+
+  const removeMiscItem = (id: string) => {
+    setMiscItems(miscItems.filter((item) => item.id !== id));
+    setResult(null);
+  };
 
   const handleCalculate = async () => {
     setError(null);
@@ -78,7 +147,7 @@ export default function CalculatorScreen() {
       const pRate = Number(penRate.replace(/,/g, '').trim());
       const storedRates = await AsyncStorage.getItem(ALLOWANCE_RATES_STORAGE_KEY);
       const allowanceRates: AllowanceRate[] = storedRates ? JSON.parse(storedRates) : [];
-      const calcResult = calculateArrears(startDate, endDate, pRate, allowanceRates, previousSalaries);
+      const calcResult = calculateArrears(startDate, endDate, pRate, allowanceRates, previousSalaries, miscItems);
       setCalculatedAllowanceRates(allowanceRates);
       setResult(calcResult);
     } catch (e: unknown) {
@@ -125,6 +194,7 @@ export default function CalculatorScreen() {
         monthlyPenRate: Number(penRate.replace(/,/g, '').trim()),
         previousSalaries,
         allowanceRates: calculatedAllowanceRates,
+        miscItems,
         result,
       });
       Alert.alert('မှတ်တမ်းသိမ်းပြီးပါပြီ', 'မှတ်တမ်း tab မှာ ရွေးပြီး PDF သို့မဟုတ် Print ထုတ်နိုင်ပါပြီ။');
@@ -191,12 +261,15 @@ export default function CalculatorScreen() {
       endDate: previousSalaryEndDate,
       monthlyRate,
       includeAllowance: newPreviousSalaryIncludeAllowance,
+      breakdown: breakdownItems.length ? breakdownItems : undefined,
     }].sort((left, right) =>
       parseDateToObj(left.endDate).getTime() - parseDateToObj(right.endDate).getTime(),
     );
     setPreviousSalaries(updated);
     setNewPreviousSalaryRate('');
     setNewPreviousSalaryIncludeAllowance(true);
+    setBreakdownItems([]);
+    setShowBreakdownEditor(false);
     setIsAddingPenRate(false);
     setResult(null);
   };
@@ -335,7 +408,65 @@ export default function CalculatorScreen() {
                   keyboardType="numeric"
                   placeholder="35000"
                 />
-                <Text style={[styles.label, styles.penRateAmountLabel]}>ယခင်လစာ၏ အဆုံးရက်</Text>
+
+                <TouchableOpacity
+                  style={styles.breakdownToggleButton}
+                  onPress={() => setShowBreakdownEditor(!showBreakdownEditor)}
+                >
+                  <Ionicons name={showBreakdownEditor ? 'chevron-up-outline' : 'calculator-outline'} size={16} color="#1B5E20" style={{ marginRight: 6 }} />
+                  <Text style={styles.breakdownToggleText}>
+                    {showBreakdownEditor ? 'ရှင်းလင်းချက် ဖျောက်ရန်' : '± ရှင်းလင်းချက် (Breakdown) ဖြင့် တွက်မည်'}
+                  </Text>
+                </TouchableOpacity>
+
+                {showBreakdownEditor && (
+                  <View style={styles.breakdownContainer}>
+                    <Text style={styles.breakdownSubheading}>ရှင်းလင်းချက် အတန်းများ</Text>
+                    {breakdownItems.map((item) => (
+                      <View key={item.id} style={styles.breakdownItemRow}>
+                        <Text style={styles.breakdownItemText}>
+                          {item.label} ({item.operator} {item.amount.toLocaleString()})
+                        </Text>
+                        <TouchableOpacity onPress={() => removeBreakdownItem(item.id)}>
+                          <Ionicons name="trash-outline" size={16} color="#B3261E" />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                    <View style={styles.breakdownAddRow}>
+                      <TextInput
+                        style={[styles.input, { flex: 2, marginRight: 4, paddingVertical: 6, fontSize: 13 }]}
+                        value={breakdownLabel}
+                        onChangeText={setBreakdownLabel}
+                        placeholder="အမျိုးအမည် (ဥပမာ တိုးလစာ)"
+                      />
+                      <TextInput
+                        style={[styles.input, { flex: 1.5, marginRight: 4, paddingVertical: 6, fontSize: 13 }]}
+                        value={breakdownAmount}
+                        onChangeText={setBreakdownAmount}
+                        keyboardType="numeric"
+                        placeholder="ပမာဏ"
+                      />
+                      <TouchableOpacity
+                        style={styles.operatorButton}
+                        onPress={() => {
+                          const ops: ('+' | '-' | '*' | '/')[] = ['+', '-', '*', '/'];
+                          const nextOp = ops[(ops.indexOf(breakdownOperator) + 1) % ops.length];
+                          setBreakdownOperator(nextOp);
+                        }}
+                      >
+                        <Text style={styles.operatorButtonText}>{breakdownOperator}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.addBreakdownButton}
+                        onPress={addBreakdownItem}
+                      >
+                        <Ionicons name="add" size={20} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                <Text style={[styles.label, styles.penRateAmountLabel, { marginTop: 10 }]}>ယခင်လစာ၏ အဆုံးရက်</Text>
                 <TouchableOpacity
                   style={styles.datePickerButton}
                   onPress={() => setShowPreviousSalaryDatePicker(true)}
@@ -409,6 +540,89 @@ export default function CalculatorScreen() {
               />
             </View>
 
+            {/* Misc Items Input Section */}
+            <View style={{ marginTop: 16, marginBottom: 8, borderTopWidth: 1, borderTopColor: '#E1E4E8', paddingTop: 12 }}>
+              <View style={styles.salaryLabelRow}>
+                <Text style={styles.label}>ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေများ (ရှိလျှင်)</Text>
+                <TouchableOpacity
+                  style={styles.addPreviousSalaryButton}
+                  onPress={() => setIsAddingMisc(!isAddingMisc)}
+                  accessibilityRole="button"
+                  accessibilityLabel="ထပ်ဆောင်းငွေ ထည့်ရန်"
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={isAddingMisc ? 'close-circle-outline' : 'add-circle-outline'}
+                    size={23}
+                    color="#1B5E20"
+                  />
+                </TouchableOpacity>
+              </View>
+
+              {miscItems.map((item) => (
+                <View key={item.id} style={styles.previousSalaryItem}>
+                  <View style={styles.previousSalaryDetails}>
+                    <Text style={styles.previousSalaryTitle}>{item.label}</Text>
+                    <Text style={styles.previousSalaryEndDate}>{item.operator} {item.amount.toLocaleString()}/-</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.removePreviousSalaryButton}
+                    onPress={() => removeMiscItem(item.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel="ထပ်ဆောင်းငွေ ဖယ်ရှားရန်"
+                  >
+                    <Ionicons name="trash-outline" size={18} color="#B3261E" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+
+              {isAddingMisc && (
+                <View style={styles.penRateForm}>
+                  <Text style={styles.label}>အမျိုးအမည် (ဥပမာ - ဆုငွေ / ဖြတ်တောက်ငွေ)</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={miscLabel}
+                    onChangeText={setMiscLabel}
+                    placeholder="ဆုငွေ"
+                  />
+                  <Text style={[styles.label, { marginTop: 8 }]}>သင်္ကေတ နှင့် ငွေပမာဏ</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <TouchableOpacity
+                      style={[styles.operatorButton, { height: 44, width: 44, marginRight: 8 }]}
+                      onPress={() => {
+                        const ops: ('+' | '-' | '*' | '/')[] = ['-', '+', '*', '/'];
+                        const nextOp = ops[(ops.indexOf(miscOperator) + 1) % ops.length];
+                        setMiscOperator(nextOp);
+                      }}
+                    >
+                      <Text style={styles.operatorButtonText}>{miscOperator}</Text>
+                    </TouchableOpacity>
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      value={miscAmount}
+                      onChangeText={setMiscAmount}
+                      keyboardType="numeric"
+                      placeholder="10000"
+                    />
+                  </View>
+                  <View style={styles.previousSalaryFormActions}>
+                    <TouchableOpacity
+                      style={styles.cancelPreviousSalaryButton}
+                      onPress={() => setIsAddingMisc(false)}
+                    >
+                      <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.addPenRateConfirmButton}
+                      onPress={addMiscItem}
+                    >
+                      <Text style={styles.addPenRateConfirmText}>ထည့်မည်</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            </View>
+
             <TouchableOpacity style={styles.button} onPress={handleCalculate}>
               <Text style={styles.buttonText}>တွက်ချက်မည်</Text>
             </TouchableOpacity>
@@ -438,6 +652,11 @@ export default function CalculatorScreen() {
                           ? `${line.description} × ${line.rate.toLocaleString()}`
                           : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`}
                       </Text>
+                      {line.breakdownNote ? (
+                        <Text style={[styles.formulaText, { color: '#0D47A1', fontStyle: 'italic' }]}>
+                          ({line.breakdownNote})
+                        </Text>
+                      ) : null}
                     </View>
                     <Text style={styles.calcRowAmount}>{line.formattedAmount}</Text>
                   </View>
@@ -447,6 +666,25 @@ export default function CalculatorScreen() {
                   <Text style={styles.subtotalValue}>{result.penSubtotal}</Text>
                 </View>
               </View>
+
+              {/* Misc Items Section */}
+              {result.miscItems && result.miscItems.length > 0 && (
+                <View style={styles.sectionBox}>
+                  <Text style={styles.sectionHeaderTitle}>၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
+                  {result.miscItems.map((item, idx) => (
+                    <View key={idx} style={styles.calcRow}>
+                      <View style={styles.calcRowLeft}>
+                        <Text style={styles.dateRangeText}>• {item.label}</Text>
+                      </View>
+                      <Text style={styles.calcRowAmount}>{item.amount.toLocaleString()}</Text>
+                    </View>
+                  ))}
+                  <View style={styles.subtotalRow}>
+                    <Text style={styles.subtotalLabel}>ထပ်ဆောင်းငွေ စုစုပေါင်း</Text>
+                    <Text style={styles.subtotalValue}>{result.miscSubtotal}</Text>
+                  </View>
+                </View>
+              )}
 
               {/* Allowance Section */}
               <View style={styles.sectionBox}>
@@ -676,6 +914,74 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 10,
     marginBottom: 4,
+  },
+  breakdownToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: '#E8F5E9',
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+  },
+  breakdownToggleText: {
+    color: '#1B5E20',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  breakdownContainer: {
+    marginTop: 8,
+    padding: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#C8E6C9',
+  },
+  breakdownSubheading: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: '#1B5E20',
+    marginBottom: 6,
+  },
+  breakdownItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  breakdownItemText: {
+    fontSize: 13,
+    color: '#333333',
+  },
+  breakdownAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  operatorButton: {
+    backgroundColor: '#1B5E20',
+    borderRadius: 6,
+    width: 36,
+    height: 38,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 4,
+  },
+  operatorButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  addBreakdownButton: {
+    backgroundColor: '#1B5E20',
+    borderRadius: 6,
+    width: 38,
+    height: 38,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   penRateAmountLabel: {
     marginTop: 10,

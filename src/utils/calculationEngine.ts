@@ -11,6 +11,21 @@ export interface CalculationLine {
   divisor?: number;
   calculatedAmount: number;
   formattedAmount: string;
+  breakdownNote?: string;
+}
+
+export interface BreakdownItem {
+  id: string;
+  label: string;
+  amount: number;
+  operator: '+' | '-' | '*' | '/';
+}
+
+export interface MiscItem {
+  id: string;
+  label: string;
+  amount: number;
+  operator: '+' | '-' | '*' | '/';
 }
 
 export interface CalculationResult {
@@ -18,6 +33,8 @@ export interface CalculationResult {
   penSubtotal: string;
   allowanceLines: CalculationLine[];
   allowanceSubtotal: string;
+  miscItems?: MiscItem[];
+  miscSubtotal?: string;
   grandTotal: string;
 }
 
@@ -26,6 +43,7 @@ export interface PenRateChange {
   endDate: string;
   monthlyRate: number;
   includeAllowance?: boolean;
+  breakdown?: BreakdownItem[];
 }
 
 function getDaysInMonth(year: number, monthIndex: number): number {
@@ -105,12 +123,39 @@ function dateOnlyCompare(left: Date, right: Date): number {
   return left.getTime() - right.getTime();
 }
 
+export function formatBreakdownNote(items: BreakdownItem[]): string {
+  return items.map((item) => `${item.label} ${item.operator} ${item.amount.toLocaleString()}`).join(' ');
+}
+
+export function evaluateBreakdown(items: BreakdownItem[], baseRate: number): number {
+  let total = baseRate;
+  for (const item of items) {
+    if (!Number.isFinite(item.amount) || item.amount < 0) continue;
+    switch (item.operator) {
+      case '+':
+        total += item.amount;
+        break;
+      case '-':
+        total -= item.amount;
+        break;
+      case '*':
+        total *= item.amount;
+        break;
+      case '/':
+        if (item.amount !== 0) total /= item.amount;
+        break;
+    }
+  }
+  return roundMoney(total);
+}
+
 export function calculateArrears(
   startDateStr: string,
   endDateStr: string,
   monthlyPenRate: number,
   allowanceRates: AllowanceRate[],
   penRateChanges: PenRateChange[] = [],
+  miscItems: MiscItem[] = [],
 ): CalculationResult {
   const startDate = parseDate(startDateStr);
   const endDate = parseDate(endDateStr);
@@ -152,7 +197,10 @@ export function calculateArrears(
 
   for (const previousSalary of sortedSalaries) {
     const segEnd = previousSalary.endDateValue;
-    penLines.push(...calculateLinesForRate(segmentStart, segEnd, previousSalary.monthlyRate));
+    const bNote = previousSalary.breakdown && previousSalary.breakdown.length
+      ? formatBreakdownNote(previousSalary.breakdown)
+      : undefined;
+    penLines.push(...calculateLinesForRate(segmentStart, segEnd, previousSalary.monthlyRate, bNote));
     if (previousSalary.includeAllowance) {
       allowanceLines.push(...calculateAllowanceLinesForSegment(segmentStart, segEnd, allowanceRates));
     }
@@ -166,13 +214,16 @@ export function calculateArrears(
 
   const penSubtotalNum = roundMoney(penLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
   const allowanceSubtotalNum = roundMoney(allowanceLines.reduce((sum, line) => sum + line.calculatedAmount, 0));
-  const grandTotalNum = roundMoney(penSubtotalNum + allowanceSubtotalNum);
+  const miscSubtotalNum = evaluateBreakdown(miscItems, 0);
+  const grandTotalNum = roundMoney(penSubtotalNum + allowanceSubtotalNum + miscSubtotalNum);
 
   return {
     penLines,
     penSubtotal: formatAmount(penSubtotalNum),
     allowanceLines,
     allowanceSubtotal: formatAmount(allowanceSubtotalNum),
+    miscItems: miscItems.length ? miscItems : undefined,
+    miscSubtotal: miscItems.length ? formatAmount(miscSubtotalNum) : undefined,
     grandTotal: formatAmount(grandTotalNum),
   };
 }
@@ -246,6 +297,7 @@ function calculateLinesForRate(
   startDate: Date,
   endDate: Date,
   monthlyRate: number,
+  breakdownNote?: string,
 ): CalculationLine[] {
   const lines: CalculationLine[] = [];
   let current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
@@ -264,6 +316,7 @@ function calculateLinesForRate(
       divisor,
       calculatedAmount: amount,
       formattedAmount: formatAmount(amount),
+      breakdownNote,
     });
   };
 
@@ -303,6 +356,7 @@ function calculateLinesForRate(
       rate: monthlyRate,
       calculatedAmount: amount,
       formattedAmount: formatAmount(amount),
+      breakdownNote,
     });
   }
 
