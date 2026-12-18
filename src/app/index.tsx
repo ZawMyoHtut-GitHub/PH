@@ -678,9 +678,9 @@ export default function CalculatorScreen() {
                           ? `${line.description} × ${line.rate.toLocaleString()}`
                           : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`}
                       </Text>
-                      {line.breakdownNote ? (
+                      {line.breakdownItems && line.breakdownItems.length > 0 ? (
                         <Text style={[styles.formulaText, { color: '#0D47A1', fontStyle: 'italic' }]}>
-                          ({line.breakdownNote})
+                          ({line.breakdownItems.map((item) => `${item.label} ${item.operator} ${item.amount.toLocaleString()}`).join(' ')})
                         </Text>
                       ) : null}
                     </View>

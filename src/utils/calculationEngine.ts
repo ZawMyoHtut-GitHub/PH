@@ -11,7 +11,7 @@ export interface CalculationLine {
   divisor?: number;
   calculatedAmount: number;
   formattedAmount: string;
-  breakdownNote?: string;
+  breakdownItems?: BreakdownItem[];
 }
 
 export interface BreakdownItem {
@@ -123,10 +123,6 @@ function dateOnlyCompare(left: Date, right: Date): number {
   return left.getTime() - right.getTime();
 }
 
-export function formatBreakdownNote(items: BreakdownItem[]): string {
-  return items.map((item) => `${item.label} ${item.operator} ${item.amount.toLocaleString()}`).join(' ');
-}
-
 export function evaluateBreakdown(items: BreakdownItem[], baseRate: number): number {
   let total = baseRate;
   for (const item of items) {
@@ -197,10 +193,10 @@ export function calculateArrears(
 
   for (const previousSalary of sortedSalaries) {
     const segEnd = previousSalary.endDateValue;
-    const bNote = previousSalary.breakdown && previousSalary.breakdown.length
-      ? formatBreakdownNote(previousSalary.breakdown)
+    const bItems = previousSalary.breakdown && previousSalary.breakdown.length
+      ? previousSalary.breakdown
       : undefined;
-    penLines.push(...calculateLinesForRate(segmentStart, segEnd, previousSalary.monthlyRate, bNote));
+    penLines.push(...calculateLinesForRate(segmentStart, segEnd, previousSalary.monthlyRate, bItems));
     if (previousSalary.includeAllowance) {
       allowanceLines.push(...calculateAllowanceLinesForSegment(segmentStart, segEnd, allowanceRates));
     }
@@ -297,7 +293,7 @@ function calculateLinesForRate(
   startDate: Date,
   endDate: Date,
   monthlyRate: number,
-  breakdownNote?: string,
+  breakdownItems?: BreakdownItem[],
 ): CalculationLine[] {
   const lines: CalculationLine[] = [];
   let current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
@@ -316,7 +312,7 @@ function calculateLinesForRate(
       divisor,
       calculatedAmount: amount,
       formattedAmount: formatAmount(amount),
-      breakdownNote,
+      breakdownItems,
     });
   };
 
@@ -356,7 +352,7 @@ function calculateLinesForRate(
       rate: monthlyRate,
       calculatedAmount: amount,
       formattedAmount: formatAmount(amount),
-      breakdownNote,
+      breakdownItems,
     });
   }
 

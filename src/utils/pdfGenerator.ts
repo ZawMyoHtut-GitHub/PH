@@ -1,7 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
-import { CalculationResult } from './calculationEngine';
+import { CalculationResult, evaluateBreakdown } from './calculationEngine';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEY = 'PENSION_HELPER_SIGNATORIES';
@@ -134,7 +134,7 @@ async function performPdfOperation(
         <td style="width: 40%; text-align: right; padding: 4px 0; padding-right: 12px; white-space: nowrap;">${line.isFullMonth ? `${line.description} × ${line.rate.toLocaleString()}` : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`} =</td>
         <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${line.formattedAmount}</td>
       </tr>
-      ${line.breakdownNote ? `<tr><td colspan="3" style="font-size: 12px; color: #555; padding-left: 14px; padding-bottom: 4px;">(${line.breakdownNote})</td></tr>` : ''}
+      ${line.breakdownItems && line.breakdownItems.length > 0 ? `<tr><td colspan="3" style="font-size: 12px; color: #555; padding-left: 14px; padding-bottom: 4px;">(${line.breakdownItems.map((item) => `${item.label} ${item.operator} ${item.amount.toLocaleString()}`).join(' ')})</td></tr>` : ''}
     `
       )
       .join('');
@@ -150,6 +150,59 @@ async function performPdfOperation(
         <div class="header-right">${dateLine}</div>
 
         <div class="title-line">${rankAndName||"-----------------------------"} ၏ တွက်ချက်စာရင်း</div>
+        <div style="display: flex; justify-content: space-between; gap: 20px; margin-top: 10px; margin-bottom: 15px;">
+          <div style="width: 30%;">
+            ${(() => {
+              const allBreakdowns = result.penLines.flatMap((line) => line.breakdownItems || []);
+              if (allBreakdowns.length === 0) return '';
+              const breakdownTotal = evaluateBreakdown(allBreakdowns, 0);
+              const breakdownTotalFormatted = breakdownTotal.toLocaleString('en-US');
+              return `
+                <table>
+                  ${allBreakdowns
+                    .map(
+                      (item) => `
+                    <tr>
+                      <td style="width: 60%; text-align: right; padding: 4px 0;">${item.label}</td>
+                      <td style="width: 40%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${item.operator} ${item.amount.toLocaleString()}</td>
+                    </tr>
+                  `
+                    )
+                    .join('')}
+                </table>
+                <table>
+                  <tr>
+                    <td style="width: 60%; text-align: right; padding: 4px 0;"></td>
+                    <td class="subtotal-table" style="width: 40%; text-align: right; padding: 4px 0;">${breakdownTotalFormatted}</td>
+                  </tr>
+                </table>
+              `;
+            })()}
+          </div>
+          <div style="width: 40%;"></div>
+          <div style="width: 30%;">
+            ${result.miscItems && result.miscItems.length > 0 ? `
+              <table>
+                ${result.miscItems
+                  .map(
+                    (item) => `
+                  <tr>
+                    <td style="width: 60%; text-align: right; padding: 4px 0;">${item.label}</td>
+                    <td style="width: 40%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${item.operator} ${item.amount.toLocaleString()}</td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </table>
+              <table>
+                <tr>
+                  <td style="width: 60%; text-align: right; padding: 4px 0;">ကျန်</td>
+                  <td class="subtotal-table" style="width: 40%; text-align: right; padding: 4px 0;">${result.miscSubtotal}</td>
+                </tr>
+              </table>
+            ` : ''}
+          </div>
+        </div>
 
         <div class="period-bold">
           ${startDate} ရက်နေ့မှ ${endDate} ရက်နေ့အထိ
@@ -179,25 +232,7 @@ async function performPdfOperation(
           </tr>
         </table>
 
-        ${result.miscItems && result.miscItems.length > 0 ? `
-          <div class="section-heading" style="margin-top: 20px;">၃။ အခြား</div>
-          <table>
-            ${result.miscItems.map(item => `
-              <tr>
-                <td style="width: 40%; text-align: left; padding: 4px 0;">• ${item.label}</td>
-                <td style="width: 40%; text-align: right; padding: 4px 0; padding-right: 12px; white-space: nowrap;">(${item.operator})</td>
-                <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${item.amount.toLocaleString()}</td>
-              </tr>
-            `).join('')}
-          </table>
-          <table class="subtotal-table">
-            <tr>
-              <td style="width: 40%; text-align: left; padding: 4px 0;">အခြားသောငွေ စုစုပေါင်း</td>
-              <td style="width: 40%; text-align: right; padding: 4px 0;"></td>
-              <td style="width: 20%; text-align: right; padding: 4px 0;">${result.miscSubtotal}</td>
-            </tr>
-          </table>
-        ` : ''}
+
 
         <table class="grand-total-table">
           <tr>
