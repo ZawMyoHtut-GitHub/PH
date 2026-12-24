@@ -422,7 +422,7 @@ export default function CalculatorScreen() {
                     value={newPreviousSalaryRate}
                     onChangeText={setNewPreviousSalaryRate}
                     keyboardType="numeric"
-                    placeholder="35000"
+                    placeholder="0"
                   />
 
                   <TouchableOpacity
@@ -554,7 +554,7 @@ export default function CalculatorScreen() {
                   setResult(null);
                 }}
                 keyboardType="numeric"
-                placeholder="51000"
+                placeholder="0"
               />
             </View>
 
@@ -603,19 +603,19 @@ export default function CalculatorScreen() {
                 <View style={styles.modalOverlay}>
                   <View style={styles.modalDialogBox}>
                     <Text style={styles.modalHeaderTitle}>အခြားသောပေးငွေ / ဆုငွေ ထည့်ရန်</Text>
-                    <Text style={styles.label}>အမျိုးအမည် (ဥပမာ - ဆုငွေ / ဖြတ်တောက်ငွေ)</Text>
+                    <Text style={styles.label}>အမျိုးအမည် (ဥပမာ - ဆုငွေ / အခြားသောငွေ)</Text>
                     <TextInput
                       style={styles.input}
                       value={miscLabel}
                       onChangeText={setMiscLabel}
                       placeholder="ဆုငွေ"
                     />
-                    <Text style={[styles.label, { marginTop: 8 }]}>သင်္ကေတ နှင့် ငွေပမာဏ</Text>
+                    <Text style={[styles.label, { marginTop: 8 }]}>ငွေပမာဏ (ပေါင်းမည်ဆိုလျှင် + နှုတ်မည်ဆိုလျှင် -)</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <TouchableOpacity
                         style={[styles.operatorButton, { height: 44, width: 44, marginRight: 8 }]}
                         onPress={() => {
-                          const ops: ('+' | '-' | '*' | '/')[] = ['-', '+', '*', '/'];
+                          const ops: ('+' | '-' | '*' | '/')[] = ['+', '-', '*', '/'];
                           const nextOp = ops[(ops.indexOf(miscOperator) + 1) % ops.length];
                           setMiscOperator(nextOp);
                         }}
@@ -627,7 +627,7 @@ export default function CalculatorScreen() {
                         value={miscAmount}
                         onChangeText={setMiscAmount}
                         keyboardType="numeric"
-                        placeholder="10000"
+                        placeholder="0"
                       />
                     </View>
                     <View style={styles.previousSalaryFormActions}>
@@ -693,25 +693,6 @@ export default function CalculatorScreen() {
                 </View>
               </View>
 
-              {/* Misc Items Section */}
-              {result.miscItems && result.miscItems.length > 0 && (
-                <View style={styles.sectionBox}>
-                  <Text style={styles.sectionHeaderTitle}>၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
-                  {result.miscItems.map((item, idx) => (
-                    <View key={idx} style={styles.calcRow}>
-                      <View style={styles.calcRowLeft}>
-                        <Text style={styles.dateRangeText}>• {item.label}</Text>
-                      </View>
-                      <Text style={styles.calcRowAmount}>{item.amount.toLocaleString()}</Text>
-                    </View>
-                  ))}
-                  <View style={styles.subtotalRow}>
-                    <Text style={styles.subtotalLabel}>ထပ်ဆောင်းငွေ စုစုပေါင်း</Text>
-                    <Text style={styles.subtotalValue}>{result.miscSubtotal}</Text>
-                  </View>
-                </View>
-              )}
-
               {/* Allowance Section */}
               <View style={styles.sectionBox}>
                 <Text style={styles.sectionHeaderTitle}>၂။ ထောက်ပံ့ကြေး</Text>
@@ -733,6 +714,25 @@ export default function CalculatorScreen() {
                   <Text style={styles.subtotalValue}>{result.allowanceSubtotal}</Text>
                 </View>
               </View>
+
+              {/* Misc Items Section */}
+            {result.miscItems && result.miscItems.length > 0 && (
+              <View style={styles.sectionBox}>
+                <Text style={styles.sectionHeaderTitle}>၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
+                {result.miscItems.map((item, idx) => (
+                  <View key={idx} style={styles.calcRow}>
+                    <View style={styles.calcRowLeft}>
+                      <Text style={styles.dateRangeText}>• {item.label}</Text>
+                    </View>
+                    <Text style={styles.calcRowAmount}>{item.amount.toLocaleString()}</Text>
+                  </View>
+                ))}
+                <View style={styles.subtotalRow}>
+                  <Text style={styles.subtotalLabel}>ထပ်ဆောင်းငွေ စုစုပေါင်း</Text>
+                  <Text style={styles.subtotalValue}>{result.miscSubtotal}</Text>
+                </View>
+              </View>
+            )}
 
               {/* Grand Total Box */}
               <View style={styles.grandTotalBox}>

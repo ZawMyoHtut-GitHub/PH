@@ -130,11 +130,19 @@ async function performPdfOperation(
       .map(
         (line) => `
       <tr>
-        <td style="width: 40%; text-align: left; padding: 4px 0;">• ${line.startDate} မှ ${line.endDate} ထိ</td>
+        <td style="width: 40%; text-align: left; padding: 4px 0;">
+            • ${line.startDate} မှ ${line.endDate} ထိ
+            ${line.breakdownItems && line.breakdownItems.length > 0 ?
+                `<span class="badge badge-success">
+                    <span class="dot"></span>
+                    တွက်ချက်မှုမှ
+                  </span>`
+                : ''}
+        </td>
         <td style="width: 40%; text-align: right; padding: 4px 0; padding-right: 12px; white-space: nowrap;">${line.isFullMonth ? `${line.description} × ${line.rate.toLocaleString()}` : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`} =</td>
         <td style="width: 20%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${line.formattedAmount}</td>
       </tr>
-      ${line.breakdownItems && line.breakdownItems.length > 0 ? `<tr><td colspan="3" style="font-size: 12px; color: #555; padding-left: 14px; padding-bottom: 4px;">(${line.breakdownItems.map((item) => `${item.label} ${item.operator} ${item.amount.toLocaleString()}`).join(' ')})</td></tr>` : ''}
+
     `
       )
       .join('');
@@ -149,46 +157,46 @@ async function performPdfOperation(
       <div class="page-container" ${!isLast ? 'style="page-break-after: always; break-after: page;"' : ''}>
         <div class="header-right">${dateLine}</div>
 
-        <div class="title-line">${rankAndName||"-----------------------------"} ၏ တွက်ချက်စာရင်း</div>
+        <div class="title-line">${rankAndName||"-----------------------------"} ၏ တွက်ချက်မှုစာရင်း</div>
         <div style="display: flex; justify-content: space-between; gap: 20px; margin-top: 10px; margin-bottom: 15px;">
-          <div style="width: 30%;">
+          <div style="width:30%">
             ${(() => {
               const allBreakdowns = result.penLines.flatMap((line) => line.breakdownItems || []);
               if (allBreakdowns.length === 0) return '';
               const breakdownTotal = evaluateBreakdown(allBreakdowns, 0);
               const breakdownTotalFormatted = breakdownTotal.toLocaleString('en-US');
               return `
-                <table>
+                <table class="top-calc">
                   ${allBreakdowns
                     .map(
                       (item) => `
                     <tr>
-                      <td style="width: 60%; text-align: right; padding: 4px 0;">${item.label}</td>
-                      <td style="width: 40%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${item.operator} ${item.amount.toLocaleString()}</td>
+                      <td style="width: 60%; text-align: right; ">${item.label}</td>
+                      <td style="width: 20%; text-align: right;  font-weight: bold; white-space: nowrap;">${item.operator} ${item.amount.toLocaleString()}</td>
                     </tr>
                   `
                     )
                     .join('')}
                 </table>
-                <table>
+                <table class="top-calc">
                   <tr>
-                    <td style="width: 60%; text-align: right; padding: 4px 0;"></td>
-                    <td class="subtotal-table" style="width: 40%; text-align: right; padding: 4px 0;">${breakdownTotalFormatted}</td>
+                    <td style="width: 60%; text-align: right; ">ပေါင်း</td>
+                    <td class="subtotal-table" style="width: 20%; text-align: right; ">${breakdownTotalFormatted}</td>
                   </tr>
                 </table>
               `;
             })()}
           </div>
-          <div style="width: 40%;"></div>
-          <div style="width: 30%;">
+
+          <div style="width:70%; ">
             ${result.miscItems && result.miscItems.length > 0 ? `
               <table>
                 ${result.miscItems
                   .map(
                     (item) => `
                   <tr>
-                    <td style="width: 60%; text-align: right; padding: 4px 0;">${item.label}</td>
-                    <td style="width: 40%; text-align: right; padding: 4px 0; font-weight: bold; white-space: nowrap;">${item.operator} ${item.amount.toLocaleString()}</td>
+                    <td style="width: 60%; text-align: right; ">${item.label}</td>
+                    <td style="width: 20%; text-align: right;  font-weight: bold; white-space: nowrap;">${item.operator} ${item.amount.toLocaleString()}</td>
                   </tr>
                 `
                   )
@@ -196,8 +204,8 @@ async function performPdfOperation(
               </table>
               <table>
                 <tr>
-                  <td style="width: 60%; text-align: right; padding: 4px 0;">ကျန်</td>
-                  <td class="subtotal-table" style="width: 40%; text-align: right; padding: 4px 0;">${result.miscSubtotal}</td>
+                  <td style="width: 60%; text-align: right; ">ပေါင်း</td>
+                  <td class="subtotal-table" style="width: 20%; text-align: right; ">${result.miscSubtotal}</td>
                 </tr>
               </table>
             ` : ''}
@@ -234,12 +242,26 @@ async function performPdfOperation(
 
 
 
-        <table class="grand-total-table">
-          <tr>
-            <td style="width: 40%; text-align: left; padding: 6px 0;">စုစုပေါင်း ခွင့်ပြုငွေ</td>
-            <td style="width: 40%; text-align: right; padding: 6px 0;"></td>
-            <td style="width: 20%; text-align: right; padding: 6px 0;">${result.grandTotal}</td>
-          </tr>
+        <table style="width:40%; margin-left: 10px; margin-top: 20px;">
+
+            <tr >
+                <td style="width: 40%; text-align: left; padding: 6px 0;">ပင်စင်</td>
+                <td style="width: 20%; text-align: right; padding: 6px 0;">${result.penSubtotal||'-'}</td>
+            </tr>
+            <tr >
+                <td style="width: 40%; text-align: left; padding: 6px 0;">ထောက်ပံ့ကြေး</td>
+                <td style="width: 20%; text-align: right; padding: 6px 0;">${result.allowanceSubtotal||'-'}</td>
+            </tr>
+            ${result.miscItems && result.miscItems.length > 0 ? `
+                <tr >
+                  <td style="width: 40%; text-align: left; padding: 6px 0;">ဆုငွေ(သို့)အခြား</td>
+                  <td style="width: 20%; text-align: right; padding: 6px 0;">${result.miscSubtotal}</td>
+                </tr>
+            ` : ''}
+            <tr class="grand-total-table">
+                <td style="width: 40%; text-align: left; padding: 6px 0;">စုစုပေါင်း ခွင့်ပြုငွေ</td>
+                <td style="width: 20%; text-align: right; padding: 6px 0;">${result.grandTotal}</td>
+            </tr>
         </table>
 
         <div class="signatories-container">
@@ -267,7 +289,7 @@ async function performPdfOperation(
         <style>
           body {
             font-family: 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
-            font-size: 14px;
+            font-size: 13px;
             color: #000;
             margin: 0;
             padding: 0;
@@ -281,23 +303,27 @@ async function performPdfOperation(
           .header-right {
             text-align: right;
             font-weight: bold;
-            margin-bottom: 20px;
           }
+            .top-calc {
+                font-size:13px;
+                padding:0;
+                margin:0;
+            }
           .title-line {
             font-weight: bold;
-            font-size: 16px;
-            margin-bottom: 15px;
+            font-size: 13px;
+            margin-bottom: 10px;
           }
           .period-bold {
             font-weight: bold;
-            font-size: 15px;
+            font-size: 13px;
             margin: 15px 0;
             text-decoration: underline;
           }
           .section-heading {
             font-weight: bold;
-            margin-top: 15px;
-            margin-bottom: 5px;
+            margin-top: 5px;
+            margin-bottom: 3px;
           }
           table {
             width: 100%;
@@ -316,17 +342,17 @@ async function performPdfOperation(
           .grand-total-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 25px;
+            margin-top: 20px;
             border-top: 2px solid #000;
             border-bottom: 2px solid #000;
             font-weight: bold;
-            font-size: 16px;
+            font-size: 13px;
             padding: 8px 0;
             margin-left: 10px;
           }
           .signatories-container {
             position: absolute;
-            bottom: 40px;
+            bottom: 30px;
             left: 40px;
             right: 40px;
             display: flex;
@@ -336,6 +362,26 @@ async function performPdfOperation(
           }
           .signatory-box {
             width: 22%;
+          }
+      .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            font-size: 10px;
+            font-weight: 600;
+            border-radius: 9999px;
+            letter-spacing: 0.2px;
+          }
+          .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: currentColor;
+          }
+          .badge-success {
+            background-color: #dcfce7;
+            color: #166534;
           }
         </style>
       </head>
