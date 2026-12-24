@@ -395,7 +395,7 @@ export default function CalculatorScreen() {
             {previousSalaries.map((salary, index) => (
               <View key={salary.id} style={styles.previousSalaryItem}>
                 <View style={styles.previousSalaryDetails}>
-                  <Text style={styles.previousSalaryTitle}>ယခင်လစာ {index + 1}</Text>
+                  <Text style={styles.previousSalaryTitle} numberOfLines={1}>ယခင်လစာ {index + 1}</Text>
                   <Text style={styles.previousSalaryEndDate}>
                     {salary.monthlyRate.toLocaleString('en-US')}/- · {salary.endDate} အထိ {salary.includeAllowance === false ? '(ထောက်ပံ့ကြေး မပါ)' : ''}
                   </Text>
@@ -419,134 +419,149 @@ export default function CalculatorScreen() {
             >
               <View style={styles.modalOverlay}>
                 <View style={styles.modalDialogBox}>
-                  <Text style={styles.modalHeaderTitle}>ယခင်လစာ ထည့်သွင်းရန်</Text>
-                  <Text style={styles.label}>ယခင်လစာနှုန်း</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={newPreviousSalaryRate}
-                    onChangeText={setNewPreviousSalaryRate}
-                    keyboardType="numeric"
-                    placeholder="0"
-                  />
+                  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled">
+                    <Text style={styles.modalHeaderTitle}>ယခင်လစာ ထည့်သွင်းရန်</Text>
+                    <Text style={styles.label}>ယခင်လစာနှုန်း</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={newPreviousSalaryRate}
+                      onChangeText={setNewPreviousSalaryRate}
+                      keyboardType="numeric"
+                      placeholder="0"
+                    />
 
-                  <TouchableOpacity
-                    style={styles.breakdownToggleButton}
-                    onPress={() => setShowBreakdownEditor(!showBreakdownEditor)}
-                  >
-                    <Ionicons name={showBreakdownEditor ? 'chevron-up-outline' : 'calculator-outline'} size={16} color="#1565C0" style={{ marginRight: 6 }} />
-                    <Text style={styles.breakdownToggleText}>
-                      {showBreakdownEditor ? 'ရှင်းလင်းချက် ဖျောက်ရန်' : '± ရှင်းလင်းချက် (Breakdown) ဖြင့် တွက်မည်'}
-                    </Text>
-                  </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.breakdownToggleButton}
+                      onPress={() => setShowBreakdownEditor(!showBreakdownEditor)}
+                    >
+                      <Ionicons name={showBreakdownEditor ? 'chevron-up-outline' : 'calculator-outline'} size={16} color="#1565C0" style={{ marginRight: 6 }} />
+                      <Text style={styles.breakdownToggleText}>
+                        {showBreakdownEditor ? 'ရှင်းလင်းချက် ဖျောက်ရန်' : '± ရှင်းလင်းချက် (Breakdown) ဖြင့် တွက်မည်'}
+                      </Text>
+                    </TouchableOpacity>
 
-                  {showBreakdownEditor && (
-                    <View style={styles.breakdownContainer}>
-                      <Text style={styles.breakdownSubheading}>ရှင်းလင်းချက် အတန်းများ</Text>
-                      {breakdownItems.map((item) => (
-                        <View key={item.id} style={styles.breakdownItemRow}>
-                          <Text style={styles.breakdownItemText}>
-                            {item.label} ({item.operator} {item.amount.toLocaleString()})
-                          </Text>
-                          <TouchableOpacity
-                            style={styles.removeBreakdownButton}
-                            onPress={() => removeBreakdownItem(item.id)}
-                            accessibilityRole="button"
-                            accessibilityLabel="ရှင်းလင်းချက် ဖယ်ရှားရန်"
-                          >
-                            <Ionicons name="trash-outline" size={20} color="#B3261E" />
-                          </TouchableOpacity>
-                        </View>
-                      ))}
-                      <View style={styles.breakdownAddRow}>
+                    {showBreakdownEditor && (
+                      <View style={styles.breakdownContainer}>
+                        <Text style={styles.breakdownSubheading}>ရှင်းလင်းချက် အတန်းများ</Text>
+                        <Text style={styles.breakdownHelper}>
+                          အတန်းထည့်လိုက်တိုင်း ယခင်လစာနှုန်းကို အလိုအလျောက် တွက်ပေးမည်။
+                        </Text>
+                        {breakdownItems.map((item) => (
+                          <View key={item.id} style={styles.breakdownItemRow}>
+                            <Text style={styles.breakdownItemLabel} numberOfLines={1}>
+                              {item.label}
+                            </Text>
+                            <Text style={styles.breakdownItemAmount} numberOfLines={1}>
+                              {item.operator === '-' ? '−' : item.operator === '*' ? '×' : item.operator === '/' ? '÷' : '+'}{' '}
+                              {item.amount.toLocaleString()}
+                            </Text>
+                            <TouchableOpacity
+                              style={styles.removeBreakdownButton}
+                              onPress={() => removeBreakdownItem(item.id)}
+                              accessibilityRole="button"
+                              accessibilityLabel="ရှင်းလင်းချက် ဖယ်ရှားရန်"
+                            >
+                              <Ionicons name="trash-outline" size={20} color="#B3261E" />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                        {breakdownItems.length > 0 && (
+                          <View style={styles.breakdownSummaryRow}>
+                            <Text style={styles.breakdownSummaryLabel}>တွက်ရရှိသော နှုန်း</Text>
+                            <Text style={styles.breakdownSummaryValue} numberOfLines={1}>
+                              {Number(newPreviousSalaryRate.replace(/,/g, '') || 0).toLocaleString('en-US')}/-
+                            </Text>
+                          </View>
+                        )}
                         <TextInput
-                          style={[styles.input, { flex: 2, marginRight: 8 }]}
+                          style={[styles.input, styles.breakdownField]}
                           value={breakdownLabel}
                           onChangeText={setBreakdownLabel}
                           placeholder="အမျိုးအမည် (ဥပမာ တိုးလစာ)"
                         />
+                        <View style={styles.operatorRow}>
+                          {(['+', '-', '*', '/'] as const).map((op) => (
+                            <TouchableOpacity
+                              key={op}
+                              style={[
+                                styles.operatorSegment,
+                                breakdownOperator === op && styles.operatorSegmentSelected,
+                              ]}
+                              onPress={() => setBreakdownOperator(op)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`သင်္ချာသင်္ကေတ ${op}`}
+                              accessibilityState={{ selected: breakdownOperator === op }}
+                            >
+                              <Text
+                                style={[
+                                  styles.operatorSegmentText,
+                                  breakdownOperator === op && styles.operatorSegmentTextSelected,
+                                ]}
+                              >
+                                {op === '-' ? '−' : op === '*' ? '×' : op === '/' ? '÷' : '+'}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
                         <TextInput
-                          style={[styles.input, { flex: 1.5 }]}
+                          style={[styles.input, styles.breakdownField]}
                           value={breakdownAmount}
                           onChangeText={setBreakdownAmount}
                           keyboardType="numeric"
                           placeholder="ပမာဏ"
                         />
+                        <TouchableOpacity
+                          style={styles.addBreakdownButton}
+                          onPress={addBreakdownItem}
+                        >
+                          <Text style={styles.addBreakdownText}>အတန်း ထည့်မည်</Text>
+                        </TouchableOpacity>
                       </View>
-                      <View style={styles.operatorRow}>
-                        {(['+', '-', '*', '/'] as const).map((op) => (
-                          <TouchableOpacity
-                            key={op}
-                            style={[
-                              styles.operatorSegment,
-                              breakdownOperator === op && styles.operatorSegmentSelected,
-                            ]}
-                            onPress={() => setBreakdownOperator(op)}
-                            accessibilityRole="button"
-                            accessibilityLabel={`သင်္ချာသင်္ကေတ ${op}`}
-                            accessibilityState={{ selected: breakdownOperator === op }}
-                          >
-                            <Text
-                              style={[
-                                styles.operatorSegmentText,
-                                breakdownOperator === op && styles.operatorSegmentTextSelected,
-                              ]}
-                            >
-                              {op === '-' ? '−' : op === '*' ? '×' : op === '/' ? '÷' : '+'}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
+                    )}
+
+                    <Text style={[styles.label, styles.penRateAmountLabel, { marginTop: 10 }]}>ယခင်လစာ၏ အဆုံးရက်</Text>
+                    <TouchableOpacity
+                      style={styles.datePickerButton}
+                      onPress={() => setShowPreviousSalaryDatePicker(true)}
+                      accessibilityRole="button"
+                    >
+                      <View style={styles.iconContainer}>
+                        <Ionicons name="calendar-outline" size={20} color="#1565C0" />
                       </View>
-<TouchableOpacity
-                        style={styles.addBreakdownButton}
-                        onPress={addBreakdownItem}
+                      <Text style={styles.datePickerButtonText}>{formatDateToString(newPreviousSalaryEndDate)}</Text>
+                    </TouchableOpacity>
+                    {showPreviousSalaryDatePicker && (
+                      <DateTimePicker
+                        value={newPreviousSalaryEndDate}
+                        mode="date"
+                        display="default"
+                        onChange={onPreviousSalaryDateChange}
+                      />
+                    )}
+                    <View style={styles.switchRow}>
+                      <Text style={[styles.label, styles.switchLabel]}>ဤကာလအတွက် ထောက်ပံ့ကြေး ထည့်တွက်ရန်</Text>
+                      <Switch
+                        value={newPreviousSalaryIncludeAllowance}
+                        onValueChange={setNewPreviousSalaryIncludeAllowance}
+                        trackColor={{ false: '#CCCCCC', true: '#90CAF9' }}
+                        thumbColor={newPreviousSalaryIncludeAllowance ? '#1565C0' : '#f4f3f4'}
+                      />
+                    </View>
+                    <View style={styles.previousSalaryFormActions}>
+                      <TouchableOpacity
+                        style={styles.cancelPreviousSalaryButton}
+                        onPress={() => setIsAddingPenRate(false)}
                       >
-                        <Text style={styles.addBreakdownText}>ထည့်မည်</Text>
+                        <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.addPenRateConfirmButton}
+                        onPress={addPreviousSalary}
+                      >
+                        <Text style={styles.addPenRateConfirmText}>ယခင်လစာ ထည့်မည်</Text>
                       </TouchableOpacity>
                     </View>
-                  )}
-
-                  <Text style={[styles.label, styles.penRateAmountLabel, { marginTop: 10 }]}>ယခင်လစာ၏ အဆုံးရက်</Text>
-                  <TouchableOpacity
-                    style={styles.datePickerButton}
-                    onPress={() => setShowPreviousSalaryDatePicker(true)}
-                    accessibilityRole="button"
-                  >
-                    <View style={styles.iconContainer}>
-                      <Ionicons name="calendar-outline" size={20} color="#1565C0" />
-                    </View>
-                    <Text style={styles.datePickerButtonText}>{formatDateToString(newPreviousSalaryEndDate)}</Text>
-                  </TouchableOpacity>
-                  {showPreviousSalaryDatePicker && (
-                    <DateTimePicker
-                      value={newPreviousSalaryEndDate}
-                      mode="date"
-                      display="default"
-                      onChange={onPreviousSalaryDateChange}
-                    />
-                  )}
-                  <View style={styles.switchRow}>
-                    <Text style={styles.label}>ဤကာလအတွက် ထောက်ပံ့ကြေး ထည့်တွက်ရန်</Text>
-                    <Switch
-                      value={newPreviousSalaryIncludeAllowance}
-                      onValueChange={setNewPreviousSalaryIncludeAllowance}
-                      trackColor={{ false: '#CCCCCC', true: '#90CAF9' }}
-                      thumbColor={newPreviousSalaryIncludeAllowance ? '#1565C0' : '#f4f3f4'}
-                    />
-                  </View>
-                  <View style={styles.previousSalaryFormActions}>
-                    <TouchableOpacity
-                      style={styles.cancelPreviousSalaryButton}
-                      onPress={() => setIsAddingPenRate(false)}
-                    >
-                      <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.addPenRateConfirmButton}
-                      onPress={addPreviousSalary}
-                    >
-                      <Text style={styles.addPenRateConfirmText}>ယခင်လစာ ထည့်မည်</Text>
-                    </TouchableOpacity>
-                  </View>
+                  </ScrollView>
                 </View>
               </View>
             </Modal>
@@ -586,7 +601,7 @@ export default function CalculatorScreen() {
               {miscItems.map((item) => (
                 <View key={item.id} style={styles.previousSalaryItem}>
                   <View style={styles.previousSalaryDetails}>
-                    <Text style={styles.previousSalaryTitle}>{item.label}</Text>
+                    <Text style={styles.previousSalaryTitle} numberOfLines={1}>{item.label}</Text>
                     <Text style={styles.previousSalaryEndDate}>{item.operator} {item.amount.toLocaleString()}/-</Text>
                   </View>
                   <TouchableOpacity
@@ -623,60 +638,62 @@ export default function CalculatorScreen() {
               >
                 <View style={styles.modalOverlay}>
                   <View style={styles.modalDialogBox}>
-                    <Text style={styles.modalHeaderTitle}>အခြားသောပေးငွေ / ဆုငွေ ထည့်ရန်</Text>
-                    <Text style={styles.label}>အမျိုးအမည် (ဥပမာ - ဆုငွေ / အခြားသောငွေ)</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={miscLabel}
-                      onChangeText={setMiscLabel}
-                      placeholder="ဆုငွေ"
-                    />
-                    <Text style={[styles.label, { marginTop: 8 }]}>ငွေပမာဏ (ပေါင်းမည်ဆိုလျှင် + နှုတ်မည်ဆိုလျှင် -)</Text>
-                    <View style={styles.operatorRow}>
-                      {(['+', '-', '*', '/'] as const).map((op) => (
-                        <TouchableOpacity
-                          key={op}
-                          style={[
-                            styles.operatorSegment,
-                            miscOperator === op && styles.operatorSegmentSelected,
-                          ]}
-                          onPress={() => setMiscOperator(op)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`သင်္ချာသင်္ကေတ ${op}`}
-                          accessibilityState={{ selected: miscOperator === op }}
-                        >
-                          <Text
+                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled">
+                      <Text style={styles.modalHeaderTitle}>အခြားသောပေးငွေ / ဆုငွေ ထည့်ရန်</Text>
+                      <Text style={styles.label}>အမျိုးအမည် (ဥပမာ - ဆုငွေ / အခြားသောငွေ)</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={miscLabel}
+                        onChangeText={setMiscLabel}
+                        placeholder="ဆုငွေ"
+                      />
+                      <Text style={[styles.label, { marginTop: 8 }]}>ငွေပမာဏ (ပေါင်းမည်ဆိုလျှင် + နှုတ်မည်ဆိုလျှင် -)</Text>
+                      <View style={styles.operatorRow}>
+                        {(['+', '-', '*', '/'] as const).map((op) => (
+                          <TouchableOpacity
+                            key={op}
                             style={[
-                              styles.operatorSegmentText,
-                              miscOperator === op && styles.operatorSegmentTextSelected,
+                              styles.operatorSegment,
+                              miscOperator === op && styles.operatorSegmentSelected,
                             ]}
+                            onPress={() => setMiscOperator(op)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`သင်္ချာသင်္ကေတ ${op}`}
+                            accessibilityState={{ selected: miscOperator === op }}
                           >
-                            {op === '-' ? '−' : op === '*' ? '×' : op === '/' ? '÷' : '+'}
-                          </Text>
+                            <Text
+                              style={[
+                                styles.operatorSegmentText,
+                                miscOperator === op && styles.operatorSegmentTextSelected,
+                              ]}
+                            >
+                              {op === '-' ? '−' : op === '*' ? '×' : op === '/' ? '÷' : '+'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                      <TextInput
+                        style={[styles.input, styles.breakdownField]}
+                        value={miscAmount}
+                        onChangeText={setMiscAmount}
+                        keyboardType="numeric"
+                        placeholder="0"
+                      />
+                      <View style={styles.previousSalaryFormActions}>
+                        <TouchableOpacity
+                          style={styles.cancelPreviousSalaryButton}
+                          onPress={() => setIsAddingMisc(false)}
+                        >
+                          <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
                         </TouchableOpacity>
-                      ))}
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      value={miscAmount}
-                      onChangeText={setMiscAmount}
-                      keyboardType="numeric"
-                      placeholder="0"
-                    />
-                    <View style={styles.previousSalaryFormActions}>
-                      <TouchableOpacity
-                        style={styles.cancelPreviousSalaryButton}
-                        onPress={() => setIsAddingMisc(false)}
-                      >
-                        <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.addPenRateConfirmButton}
-                        onPress={addMiscItem}
-                      >
-                        <Text style={styles.addPenRateConfirmText}>ထည့်မည်</Text>
-                      </TouchableOpacity>
-                    </View>
+                        <TouchableOpacity
+                          style={styles.addPenRateConfirmButton}
+                          onPress={addMiscItem}
+                        >
+                          <Text style={styles.addPenRateConfirmText}>ထည့်မည်</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </ScrollView>
                   </View>
                 </View>
               </Modal>
@@ -884,6 +901,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#263238',
     marginBottom: 6,
+    flexShrink: 1,
   },
   input: {
     borderWidth: 1,
@@ -895,6 +913,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     backgroundColor: '#FAFAFA',
     color: '#111111',
+    minWidth: 0,
   },
   datePickerButton: {
     borderWidth: 1,
@@ -950,6 +969,7 @@ const styles = StyleSheet.create({
   },
   previousSalaryDetails: {
     flex: 1,
+    minWidth: 0,
   },
   previousSalaryTitle: {
     fontSize: 15,
@@ -984,6 +1004,11 @@ const styles = StyleSheet.create({
     minHeight: 52,
     gap: 12,
   },
+  switchLabel: {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0,
+  },
   breakdownToggleButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1000,55 +1025,99 @@ const styles = StyleSheet.create({
     color: '#1565C0',
     fontSize: 15,
     fontWeight: 'bold',
+    flex: 1,
+    minWidth: 0,
+    textAlign: 'center',
   },
   breakdownContainer: {
-    marginTop: 10,
-    padding: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
+    marginTop: 12,
+    padding: 14,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#90CAF9',
-
+    borderColor: '#DCE9F7',
   },
   breakdownSubheading: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: 'bold',
     color: '#1565C0',
-    marginBottom: 8,
+  },
+  breakdownHelper: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#607D8B',
+    marginTop: 4,
+    marginBottom: 12,
   },
   breakdownItemRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     minHeight: 52,
+    paddingLeft: 12,
+    paddingRight: 4,
     paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    marginBottom: 8,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
   },
-  breakdownItemText: {
+  breakdownItemLabel: {
     flex: 1,
+    minWidth: 0,
     fontSize: 15,
     color: '#263238',
+    marginRight: 10,
+  },
+  breakdownItemAmount: {
+    flexShrink: 0,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1565C0',
+    textAlign: 'right',
   },
   removeBreakdownButton: {
-    minWidth: 48,
+    width: 48,
     minHeight: 48,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  breakdownAddRow: {
+  breakdownSummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    marginBottom: 4,
+    borderRadius: 10,
+    backgroundColor: '#E3F2FD',
+  },
+  breakdownSummaryLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#263238',
+  },
+  breakdownSummaryValue: {
+    flexShrink: 0,
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#1565C0',
+    textAlign: 'right',
+  },
+  breakdownField: {
+    width: '100%',
+    marginTop: 12,
   },
   operatorRow: {
     flexDirection: 'row',
     gap: 8,
     marginTop: 12,
-    marginBottom: 12,
   },
   operatorSegment: {
     flex: 1,
+    minWidth: 0,
     minHeight: 52,
     borderWidth: 1.5,
     borderColor: '#90CAF9',
@@ -1070,16 +1139,19 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   addBreakdownButton: {
+    marginTop: 12,
     backgroundColor: '#1565C0',
     borderRadius: 10,
     minHeight: 52,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 12,
   },
   addBreakdownText: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
+    textAlign: 'center',
   },
   penRateAmountLabel: {
     marginTop: 10,
@@ -1091,6 +1163,8 @@ const styles = StyleSheet.create({
   },
   cancelPreviousSalaryButton: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 8,
     minHeight: 52,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1101,9 +1175,12 @@ const styles = StyleSheet.create({
     color: '#455A64',
     fontSize: 16,
     fontWeight: '600',
+    textAlign: 'center',
   },
   addPenRateConfirmButton: {
     flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 8,
     minHeight: 52,
     justifyContent: 'center',
     alignItems: 'center',
@@ -1114,6 +1191,7 @@ const styles = StyleSheet.create({
     color: '#1565C0',
     fontSize: 16,
     fontWeight: 'bold',
+    textAlign: 'center',
   },
   button: {
     backgroundColor: '#1565C0',
@@ -1299,19 +1377,23 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 16,
   },
   modalDialogBox: {
     width: '100%',
     maxWidth: 420,
+    maxHeight: '92%',
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 20,
+    borderRadius: 16,
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 6,
     elevation: 5,
+  },
+  modalScrollContent: {
+    padding: 20,
   },
   modalHeaderTitle: {
     fontSize: 19,
