@@ -161,7 +161,15 @@ async function performPdfOperation(
         <div style="display: flex; justify-content: space-between; gap: 20px; margin-top: 10px; margin-bottom: 15px;">
           <div style="width:30%">
             ${(() => {
-              const allBreakdowns = result.penLines.flatMap((line) => line.breakdownItems || []);
+              const seenBreakdownIds = new Set<string>();
+              const allBreakdowns = result.penLines
+                .flatMap((line) => line.breakdownItems || [])
+                .filter((item) => {
+                  const key = item.id || `${item.label}|${item.operator}|${item.amount}`;
+                  if (seenBreakdownIds.has(key)) return false;
+                  seenBreakdownIds.add(key);
+                  return true;
+                });
               if (allBreakdowns.length === 0) return '';
               const breakdownTotal = evaluateBreakdown(allBreakdowns, 0);
               const breakdownTotalFormatted = breakdownTotal.toLocaleString('en-US');
