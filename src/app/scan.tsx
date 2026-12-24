@@ -162,7 +162,10 @@ export default function RecordsScreen() {
               {item.rankAndName.trim() || 'အမည်မသိ'}
             </Text>
             <Text style={styles.recordPeriod}>{item.startDate} မှ {item.endDate} အထိ</Text>
-            <Text style={styles.recordTotal}>စုစုပေါင်း {item.result.grandTotal}</Text>
+            <View style={styles.recordTotalRow}>
+              <Text style={styles.recordTotalLabel}>စုစုပေါင်း</Text>
+              <Text style={styles.recordTotal} numberOfLines={1}>{item.result.grandTotal}</Text>
+            </View>
           </View>
         </TouchableOpacity>
         <TouchableOpacity
@@ -313,26 +316,72 @@ export default function RecordsScreen() {
                 <Text style={styles.detailPeriod}>{activeRecord.startDate} မှ {activeRecord.endDate} အထိ</Text>
               </View>
               <View style={styles.detailCard}>
-                <Text style={styles.detailSectionTitle}>ပင်စင် / လစာ</Text>
+                <Text style={styles.detailSectionTitle}>၁။ ပင်စင် / လစာ</Text>
                 {activeRecord.result.penLines.map((line, index) => (
-                  <Text key={`pen-${index}`} style={styles.detailLine}>
-                    {line.startDate} မှ {line.endDate} · {line.formattedAmount}
-                  </Text>
+                  <View key={`pen-${index}`} style={styles.detailCalcRow}>
+                    <View style={styles.detailCalcLeft}>
+                      <Text style={styles.detailDateRange}>{line.startDate} မှ {line.endDate} ထိ</Text>
+                      <Text style={styles.detailFormula}>
+                        {line.isFullMonth
+                          ? `${line.description} × ${line.rate.toLocaleString()}`
+                          : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`}
+                      </Text>
+                      {line.breakdownItems && line.breakdownItems.length > 0 ? (
+                        <Text style={styles.detailBreakdown}>
+                          ({line.breakdownItems.map((item) => `${item.label} ${item.operator} ${item.amount.toLocaleString()}`).join(' ')})
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.detailAmount} numberOfLines={1}>{line.formattedAmount}</Text>
+                  </View>
                 ))}
-                <Text style={styles.detailSubtotal}>ပင်စင် စုစုပေါင်း · {activeRecord.result.penSubtotal}</Text>
+                <View style={styles.detailSubtotalRow}>
+                  <Text style={styles.detailSubtotalLabel}>ပင်စင် စုစုပေါင်း</Text>
+                  <Text style={styles.detailSubtotalValue} numberOfLines={1}>{activeRecord.result.penSubtotal}</Text>
+                </View>
               </View>
               <View style={styles.detailCard}>
-                <Text style={styles.detailSectionTitle}>ထောက်ပံ့ကြေး</Text>
+                <Text style={styles.detailSectionTitle}>၂။ ထောက်ပံ့ကြေး</Text>
                 {activeRecord.result.allowanceLines.map((line, index) => (
-                  <Text key={`allowance-${index}`} style={styles.detailLine}>
-                    {line.startDate} မှ {line.endDate} · {line.formattedAmount}
-                  </Text>
+                  <View key={`allowance-${index}`} style={styles.detailCalcRow}>
+                    <View style={styles.detailCalcLeft}>
+                      <Text style={styles.detailDateRange}>{line.startDate} မှ {line.endDate} ထိ</Text>
+                      <Text style={styles.detailFormula}>
+                        {line.isFullMonth
+                          ? `${line.description} × ${line.rate.toLocaleString()}`
+                          : `${line.description} × ${line.rate.toLocaleString()} ÷ ${line.divisor}`}
+                      </Text>
+                    </View>
+                    <Text style={styles.detailAmount} numberOfLines={1}>{line.formattedAmount}</Text>
+                  </View>
                 ))}
-                <Text style={styles.detailSubtotal}>ထောက်ပံ့ကြေး စုစုပေါင်း · {activeRecord.result.allowanceSubtotal}</Text>
+                <View style={styles.detailSubtotalRow}>
+                  <Text style={styles.detailSubtotalLabel}>ထောက်ပံ့ကြေး စုစုပေါင်း</Text>
+                  <Text style={styles.detailSubtotalValue} numberOfLines={1}>{activeRecord.result.allowanceSubtotal}</Text>
+                </View>
               </View>
+              {activeRecord.result.miscItems && activeRecord.result.miscItems.length > 0 ? (
+                <View style={styles.detailCard}>
+                  <Text style={styles.detailSectionTitle}>၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
+                  {activeRecord.result.miscItems.map((item, index) => (
+                    <View key={`misc-${index}`} style={styles.detailCalcRow}>
+                      <View style={styles.detailCalcLeft}>
+                        <Text style={styles.detailDateRange}>• {item.label}</Text>
+                      </View>
+                      <Text style={styles.detailAmount} numberOfLines={1}>
+                        {item.operator === '*' ? '×' : item.operator === '/' ? '÷' : item.operator === '-' ? '−' : '+'} {item.amount.toLocaleString()}
+                      </Text>
+                    </View>
+                  ))}
+                  <View style={styles.detailSubtotalRow}>
+                    <Text style={styles.detailSubtotalLabel}>ထပ်ဆောင်းငွေ စုစုပေါင်း</Text>
+                    <Text style={styles.detailSubtotalValue} numberOfLines={1}>{activeRecord.result.miscSubtotal}</Text>
+                  </View>
+                </View>
+              ) : null}
               <View style={styles.detailTotal}>
                 <Text style={styles.detailTotalLabel}>စုစုပေါင်း</Text>
-                <Text style={styles.detailTotalValue}>{activeRecord.result.grandTotal}</Text>
+                <Text style={styles.detailTotalValue} numberOfLines={1}>{activeRecord.result.grandTotal}</Text>
               </View>
               <View style={styles.detailActions}>
                 <TouchableOpacity
@@ -476,11 +525,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 3,
   },
+  recordTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 3,
+  },
+  recordTotalLabel: {
+    color: '#455A64',
+    fontSize: 14,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
   recordTotal: {
     color: '#1565C0',
     fontSize: 15,
     fontWeight: '700',
-    marginTop: 3,
+    textAlign: 'right',
+    flexShrink: 0,
   },
   recordAction: {
     width: 44,
@@ -608,41 +671,97 @@ const styles = StyleSheet.create({
     color: '#1565C0',
     fontSize: 16,
     fontWeight: '700',
-    marginBottom: 6,
+    marginBottom: 10,
   },
-  detailLine: {
-    color: '#37474F',
-    fontSize: 15,
-    lineHeight: 21,
-    paddingVertical: 4,
+  detailCalcRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F2F0',
+    borderBottomColor: '#F0F0F0',
   },
-  detailSubtotal: {
-    color: '#263238',
+  detailCalcLeft: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 4,
+  },
+  detailDateRange: {
+    color: '#222222',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  detailFormula: {
+    color: '#455A64',
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 3,
+  },
+  detailBreakdown: {
+    color: '#0D47A1',
+    fontSize: 14,
+    lineHeight: 20,
+    fontStyle: 'italic',
+    marginTop: 3,
+  },
+  detailAmount: {
+    color: '#1565C0',
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'right',
+    minWidth: 104,
+    flexShrink: 0,
+  },
+  detailSubtotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    paddingTop: 6,
+  },
+  detailSubtotalLabel: {
+    color: '#333333',
     fontSize: 15,
     fontWeight: '700',
-    marginTop: 9,
+    flex: 1,
+    minWidth: 0,
+  },
+  detailSubtotalValue: {
+    color: '#1565C0',
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'right',
+    minWidth: 104,
+    flexShrink: 0,
   },
   detailTotal: {
     backgroundColor: '#E3F2FD',
     borderColor: '#90CAF9',
     borderWidth: 1,
-    borderRadius: 9,
-    padding: 14,
+    borderRadius: 12,
+    padding: 18,
+    minHeight: 72,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
     marginBottom: 10,
   },
   detailTotalLabel: {
     color: '#1565C0',
     fontWeight: '700',
-    fontSize: 16,
+    fontSize: 17,
+    flex: 1,
+    minWidth: 0,
   },
   detailTotalValue: {
     color: '#1565C0',
     fontWeight: '700',
-    fontSize: 20,
+    fontSize: 24,
+    textAlign: 'right',
+    flexShrink: 0,
   },
   detailActions: {
     marginTop: 2,
