@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   StyleSheet,
@@ -22,7 +23,11 @@ import type { CalculationResult, PenRateChange, BreakdownItem, MiscItem } from '
 import { ALLOWANCE_RATES_STORAGE_KEY } from '@/utils/allowanceRates';
 import type { AllowanceRate } from '@/utils/allowanceRates';
 import { generateAndSharePdf } from '@/utils/pdfGenerator';
-import { saveCalculationRecord } from '@/utils/calculationRecords';
+import {
+  getCalculationRecords,
+  saveCalculationRecord,
+  updateCalculationRecord,
+} from '@/utils/calculationRecords';
 
 export default function CalculatorScreen() {
   const [startDate, setStartDate] = useState('ရက်အစ');
@@ -63,6 +68,9 @@ export default function CalculatorScreen() {
   const [endDateObj, setEndDateObj] = useState<Date>(() => parseDateToObj('22-08-26'));
   const [previousSalaries, setPreviousSalaries] = useState<PenRateChange[]>([]);
   const [isAddingPenRate, setIsAddingPenRate] = useState(false);
+  const [editingPreviousSalaryId, setEditingPreviousSalaryId] = useState<string | null>(null);
+  const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
+  const [editingRecordName, setEditingRecordName] = useState('');
   const [newPreviousSalaryRate, setNewPreviousSalaryRate] = useState('');
   const [newPreviousSalaryIncludeAllowance, setNewPreviousSalaryIncludeAllowance] = useState(true);
   const [newPreviousSalaryEndDate, setNewPreviousSalaryEndDate] = useState<Date>(() => parseDateToObj('01-02-26'));
@@ -70,6 +78,8 @@ export default function CalculatorScreen() {
 
   // Miscellaneous items (ဆုငွေ / ထပ်ဆောင်းငွေများ)
   const [miscItems, setMiscItems] = useState<MiscItem[]>([]);
+  const [miscDraftItems, setMiscDraftItems] = useState<MiscItem[]>([]);
+  const [editingMiscDraftId, setEditingMiscDraftId] = useState<string | null>(null);
   const [isAddingMisc, setIsAddingMisc] = useState(false);
   const [miscLabel, setMiscLabel] = useState('');
   const [miscAmount, setMiscAmount] = useState('');
@@ -118,23 +128,85 @@ export default function CalculatorScreen() {
     setNewPreviousSalaryRate(String(evaluated));
   };
 
-  const addMiscItem = () => {
+  const openMiscForm = () => {
+    setMiscDraftItems(miscItems.map((item) => ({ ...item })));
+    setEditingMiscDraftId(null);
+    setMiscLabel('');
+    setMiscAmount('');
+    setMiscOperator('+');
+    setIsAddingMisc(true);
+  };
+
+  const closeMiscForm = () => {
+    // Cancel: discard the draft, keep the committed miscItems untouched.
+    setIsAddingMisc(false);
+    setMiscDraftItems([]);
+    setEditingMiscDraftId(null);
+    setMiscLabel('');
+    setMiscAmount('');
+  };
+
+  const buildMiscDraftItem = (): MiscItem | null => {
     const amt = Number(miscAmount.replace(/,/g, '').trim());
     if (!miscLabel.trim() || !Number.isFinite(amt) || amt < 0) {
       Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'အမျိုးအမည်နှင့် ငွေပမာဏကို မှန်ကန်စွာထည့်ပါ။');
-      return;
+      return null;
     }
-    const newItem: MiscItem = {
-      id: Date.now().toString(),
+    return {
+      id: editingMiscDraftId ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       label: miscLabel.trim(),
       amount: amt,
       operator: miscOperator,
     };
-    setMiscItems([...miscItems, newItem]);
+  };
+
+  const addMiscDraftItem = () => {
+    const item = buildMiscDraftItem();
+    if (!item) return;
+    setMiscDraftItems((current) =>
+      editingMiscDraftId
+        ? current.map((draft) => (draft.id === editingMiscDraftId ? item : draft))
+        : [...current, item],
+    );
+    setEditingMiscDraftId(null);
     setMiscLabel('');
     setMiscAmount('');
-    setIsAddingMisc(false);
+    setMiscOperator('+');
+  };
+
+  const editMiscDraftItem = (item: MiscItem) => {
+    setEditingMiscDraftId(item.id);
+    setMiscLabel(item.label);
+    setMiscAmount(String(item.amount));
+    setMiscOperator(item.operator);
+  };
+
+  const removeMiscDraftItem = (id: string) => {
+    setMiscDraftItems((current) => current.filter((item) => item.id !== id));
+    if (editingMiscDraftId === id) {
+      setEditingMiscDraftId(null);
+      setMiscLabel('');
+      setMiscAmount('');
+    }
+  };
+
+  const commitMiscItems = () => {
+    let finalDraft = miscDraftItems;
+    // If a row was typed but not yet added, Done adds it first instead of losing it.
+    if (miscLabel.trim() || miscAmount.trim()) {
+      const item = buildMiscDraftItem();
+      if (!item) return;
+      finalDraft = editingMiscDraftId
+        ? miscDraftItems.map((draft) => (draft.id === editingMiscDraftId ? item : draft))
+        : [...miscDraftItems, item];
+    }
+    setMiscItems(finalDraft);
     setResult(null);
+    setIsAddingMisc(false);
+    setMiscDraftItems([]);
+    setEditingMiscDraftId(null);
+    setMiscLabel('');
+    setMiscAmount('');
   };
 
   const removeMiscItem = (id: string) => {
@@ -195,22 +267,62 @@ export default function CalculatorScreen() {
     if (!result) return;
     setIsSavingRecord(true);
     try {
-      await saveCalculationRecord({
+      // Always recalculate from the current inputs before saving, so a stale
+      // result can never be stored against edited inputs.
+      if (!penRate.trim()) throw new Error('ပင်စင် / လစာနှုန်းထားကို ထည့်ပါ။');
+      const pRate = Number(penRate.replace(/,/g, '').trim());
+      const storedRates = await AsyncStorage.getItem(ALLOWANCE_RATES_STORAGE_KEY);
+      const allowanceRates: AllowanceRate[] = storedRates ? JSON.parse(storedRates) : [];
+      const freshResult = calculateArrears(
+        startDate,
+        endDate,
+        pRate,
+        allowanceRates,
+        previousSalaries,
+        miscItems,
+      );
+      setCalculatedAllowanceRates(allowanceRates);
+      setResult(freshResult);
+
+      const recordData = {
         rankAndName: rankAndName.trim(),
         startDate,
         endDate,
-        monthlyPenRate: Number(penRate.replace(/,/g, '').trim()),
+        monthlyPenRate: pRate,
         previousSalaries,
-        allowanceRates: calculatedAllowanceRates,
+        allowanceRates,
         miscItems,
-        result,
-      });
-      Alert.alert('မှတ်တမ်းသိမ်းပြီးပါပြီ', 'မှတ်တမ်း tab မှာ ရွေးပြီး PDF သို့မဟုတ် Print ထုတ်နိုင်ပါပြီ။');
-    } catch {
-      Alert.alert('အမှား', 'တွက်ချက်မှုမှတ်တမ်းကို သိမ်း၍မရပါ။');
+        result: freshResult,
+      };
+
+      if (editingRecordId) {
+        const updated = await updateCalculationRecord(editingRecordId, recordData);
+        if (!updated) {
+          Alert.alert('အမှား', 'ပြင်ဆင်နေသော မှတ်တမ်းကို မတွေ့တော့ပါ။');
+          return;
+        }
+        setEditingRecordId(null);
+        setEditingRecordName('');
+        Alert.alert('မှတ်တမ်း ပြင်ဆင်ပြီးပါပြီ', 'မှတ်တမ်းအဟောင်းကိုပဲ update လုပ်ထားပါသည်။', [
+          { text: 'စာရင်းများသို့', onPress: () => router.navigate('/scan') },
+        ]);
+      } else {
+        await saveCalculationRecord(recordData);
+        Alert.alert('မှတ်တမ်းသိမ်းပြီးပါပြီ', 'မှတ်တမ်း tab မှာ ရွေးပြီး PDF သို့မဟုတ် Print ထုတ်နိုင်ပါပြီ။');
+      }
+    } catch (e: unknown) {
+      Alert.alert(
+        'အမှား',
+        e instanceof Error ? e.message : 'တွက်ချက်မှုမှတ်တမ်းကို သိမ်း၍မရပါ။',
+      );
     } finally {
       setIsSavingRecord(false);
     }
+  };
+
+  const cancelEditingRecord = () => {
+    setEditingRecordId(null);
+    setEditingRecordName('');
   };
 
   const openPenRateForm = () => {
@@ -230,7 +342,31 @@ export default function CalculatorScreen() {
       latestPreviousEnd.getDate() + (previousSalaries.length ? 1 : 0),
     );
     setNewPreviousSalaryEndDate(nextDefaultDate > periodEnd ? periodEnd : nextDefaultDate);
+    setEditingPreviousSalaryId(null);
+    setNewPreviousSalaryRate('');
+    setNewPreviousSalaryIncludeAllowance(true);
+    setBreakdownItems([]);
+    setBreakdownLabel('');
+    setBreakdownAmount('');
+    setShowBreakdownEditor(false);
     setIsAddingPenRate(true);
+  };
+
+  const openEditPreviousSalary = (salary: PenRateChange) => {
+    setEditingPreviousSalaryId(salary.id);
+    setNewPreviousSalaryRate(String(salary.monthlyRate));
+    setNewPreviousSalaryIncludeAllowance(salary.includeAllowance ?? true);
+    setNewPreviousSalaryEndDate(parseDateToObj(salary.endDate));
+    setBreakdownItems((salary.breakdown ?? []).map((item) => ({ ...item })));
+    setBreakdownLabel('');
+    setBreakdownAmount('');
+    setShowBreakdownEditor(!!salary.breakdown?.length);
+    setIsAddingPenRate(true);
+  };
+
+  const closePenRateForm = () => {
+    setIsAddingPenRate(false);
+    setEditingPreviousSalaryId(null);
   };
 
   const onPreviousSalaryDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
@@ -238,7 +374,7 @@ export default function CalculatorScreen() {
     if (selectedDate) setNewPreviousSalaryEndDate(selectedDate);
   };
 
-  const addPreviousSalary = () => {
+  const savePreviousSalary = () => {
     const cleanedRate = newPreviousSalaryRate.replace(/,/g, '').trim();
     const monthlyRate = Number(cleanedRate);
     if (!cleanedRate || !Number.isFinite(monthlyRate) || monthlyRate < 0) {
@@ -259,18 +395,30 @@ export default function CalculatorScreen() {
       Alert.alert('ရက်စွဲ စစ်ဆေးပါ', 'ယခင်လစာ၏ အဆုံးရက်ကို တွက်မည့်ကာလအတွင်း ရွေးပါ။');
       return;
     }
-    if (previousSalaries.some((salary) => salary.endDate === previousSalaryEndDate)) {
+    if (
+      previousSalaries.some(
+        (salary) =>
+          salary.endDate === previousSalaryEndDate && salary.id !== editingPreviousSalaryId,
+      )
+    ) {
       Alert.alert('ရက်စွဲ စစ်ဆေးပါ', 'ဤအဆုံးရက်တွင် ယခင်လစာတစ်ခု ထည့်ပြီးပါပြီ။');
       return;
     }
 
-    const updated = [...previousSalaries, {
-      id: Date.now().toString(),
+    const savedSalary: PenRateChange = {
+      id: editingPreviousSalaryId ?? Date.now().toString(),
       endDate: previousSalaryEndDate,
       monthlyRate,
       includeAllowance: newPreviousSalaryIncludeAllowance,
       breakdown: breakdownItems.length ? breakdownItems : undefined,
-    }].sort((left, right) =>
+    };
+    const updated = (
+      editingPreviousSalaryId
+        ? previousSalaries.map((salary) =>
+            salary.id === editingPreviousSalaryId ? savedSalary : salary,
+          )
+        : [...previousSalaries, savedSalary]
+    ).sort((left, right) =>
       parseDateToObj(left.endDate).getTime() - parseDateToObj(right.endDate).getTime(),
     );
     setPreviousSalaries(updated);
@@ -278,6 +426,7 @@ export default function CalculatorScreen() {
     setNewPreviousSalaryIncludeAllowance(true);
     setBreakdownItems([]);
     setShowBreakdownEditor(false);
+    setEditingPreviousSalaryId(null);
     setIsAddingPenRate(false);
     setResult(null);
   };
@@ -307,6 +456,52 @@ export default function CalculatorScreen() {
     }
   };
 
+  const searchParams = useLocalSearchParams<{ editRecordId?: string; editNonce?: string }>();
+
+  useEffect(() => {
+    const recordId = searchParams.editRecordId;
+    if (!recordId) return;
+    let isActive = true;
+    getCalculationRecords()
+      .then((records) => {
+        if (!isActive) return;
+        const record = records.find((item) => item.id === recordId);
+        if (!record) {
+          Alert.alert('အမှား', 'ပြင်ဆင်ရန် မှတ်တမ်းကို မတွေ့ပါ။');
+          return;
+        }
+        setStartDate(record.startDate);
+        setEndDate(record.endDate);
+        setStartDateObj(parseDateToObj(record.startDate));
+        setEndDateObj(parseDateToObj(record.endDate));
+        setRankAndName(record.rankAndName);
+        setPenRate(String(record.monthlyPenRate));
+        setPreviousSalaries(
+          (record.previousSalaries ?? []).map((salary) => ({
+            ...salary,
+            breakdown: salary.breakdown?.map((item) => ({ ...item })),
+          })),
+        );
+        setMiscItems((record.miscItems ?? []).map((item) => ({ ...item })));
+        setCalculatedAllowanceRates(record.allowanceRates ?? []);
+        setResult(record.result);
+        setError(null);
+        setEditingRecordId(record.id);
+        setEditingRecordName(record.rankAndName.trim());
+      })
+      .catch(() => {
+        if (isActive) Alert.alert('အမှား', 'မှတ်တမ်းကို ဖတ်၍မရပါ။');
+      })
+      .finally(() => {
+        // Clear the param so returning to this tab does not reload the record.
+        if (isActive) router.setParams({ editRecordId: undefined, editNonce: undefined });
+      });
+    return () => {
+      isActive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams.editRecordId, searchParams.editNonce]);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar style="light" />
@@ -323,10 +518,30 @@ export default function CalculatorScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          {editingRecordId && (
+            <View style={styles.editBanner}>
+              <Ionicons name="create-outline" size={22} color="#1565C0" />
+              <View style={styles.editBannerTextBox}>
+                <Text style={styles.editBannerTitle}>မှတ်တမ်း ပြင်ဆင်နေသည်</Text>
+                <Text style={styles.editBannerText} numberOfLines={1}>
+                  {editingRecordName || 'အမည်မသိ'} — သိမ်းလျှင် မှတ်တမ်းအဟောင်းကိုပဲ update လုပ်မည်
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.editBannerCancel}
+                onPress={cancelEditingRecord}
+                accessibilityRole="button"
+                accessibilityLabel="မှတ်တမ်းပြင်ဆင်ခြင်း မလုပ်တော့ပါ"
+              >
+                <Text style={styles.editBannerCancelText}>မပြင်တော့ပါ</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Input Card */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>တွက်ချက်မည့် ရက်စွဲနှင့်နှုန်းထားများ</Text>
-            <Text style={styles.rateHint}>ထောက်ပံ့ကြေးနှုန်းထားကို Settings တွင်ထည့်ထားသော ရက်အလိုက်တွက်မည်ဖြစ်သည်။</Text>
+            <Text style={styles.rateHint}>ထောက်ပံ့ကြေးကို Settings တွင် ထည့်ထားသော အကျုံးဝင်ရက်မှစ၍ တွက်မည်။ ထိုရက်မတိုင်မီ ကာလအတွက် ထောက်ပံ့ကြေး မတွက်ပါ။</Text>
 
 
 
@@ -394,12 +609,25 @@ export default function CalculatorScreen() {
 
             {previousSalaries.map((salary, index) => (
               <View key={salary.id} style={styles.previousSalaryItem}>
-                <View style={styles.previousSalaryDetails}>
+                <TouchableOpacity
+                  style={styles.previousSalaryDetails}
+                  onPress={() => openEditPreviousSalary(salary)}
+                  accessibilityRole="button"
+                  accessibilityLabel="ယခင်လစာ ပြင်ဆင်ရန်"
+                >
                   <Text style={styles.previousSalaryTitle} numberOfLines={1}>ယခင်လစာ {index + 1}</Text>
                   <Text style={styles.previousSalaryEndDate}>
                     {salary.monthlyRate.toLocaleString('en-US')}/- · {salary.endDate} အထိ {salary.includeAllowance === false ? '(ထောက်ပံ့ကြေး မပါ)' : ''}
                   </Text>
-                </View>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.removePreviousSalaryButton}
+                  onPress={() => openEditPreviousSalary(salary)}
+                  accessibilityRole="button"
+                  accessibilityLabel="ယခင်လစာ ပြင်ဆင်ရန်"
+                >
+                  <Ionicons name="create-outline" size={20} color="#1565C0" />
+                </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.removePreviousSalaryButton}
                   onPress={() => removePreviousSalary(salary.id)}
@@ -413,14 +641,29 @@ export default function CalculatorScreen() {
 
             <Modal
               visible={isAddingPenRate}
-              transparent={true}
-              animationType="fade"
-              onRequestClose={() => setIsAddingPenRate(false)}
+              animationType="slide"
+              presentationStyle="fullScreen"
+              onRequestClose={closePenRateForm}
             >
-              <View style={styles.modalOverlay}>
-                <View style={styles.modalDialogBox}>
-                  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled">
-                    <Text style={styles.modalHeaderTitle}>ယခင်လစာ ထည့်သွင်းရန်</Text>
+              <SafeAreaView style={styles.fullScreenModal} edges={['top', 'left', 'right', 'bottom']}>
+                <View style={styles.modalTopBar}>
+                  <Text style={styles.modalTopTitle}>
+                    {editingPreviousSalaryId ? 'ယခင်လစာ ပြင်ဆင်ရန်' : 'ယခင်လစာ ထည့်သွင်းရန်'}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.modalCloseButton}
+                    onPress={closePenRateForm}
+                    accessibilityRole="button"
+                    accessibilityLabel="ပိတ်ရန်"
+                  >
+                    <Ionicons name="close" size={26} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+                <KeyboardAvoidingView
+                  style={styles.modalKeyboardView}
+                  behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                >
+                  <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalBodyContent} keyboardShouldPersistTaps="handled">
                     <Text style={styles.label}>ယခင်လစာနှုန်း</Text>
                     <TextInput
                       style={styles.input}
@@ -547,24 +790,37 @@ export default function CalculatorScreen() {
                         thumbColor={newPreviousSalaryIncludeAllowance ? '#1565C0' : '#f4f3f4'}
                       />
                     </View>
-                    <View style={styles.previousSalaryFormActions}>
-                      <TouchableOpacity
-                        style={styles.cancelPreviousSalaryButton}
-                        onPress={() => setIsAddingPenRate(false)}
-                      >
-                        <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.addPenRateConfirmButton}
-                        onPress={addPreviousSalary}
-                      >
-                        <Text style={styles.addPenRateConfirmText}>ယခင်လစာ ထည့်မည်</Text>
-                      </TouchableOpacity>
-                    </View>
                   </ScrollView>
-                </View>
-              </View>
+                  <View style={styles.modalBottomBar}>
+                    <TouchableOpacity
+                      style={styles.cancelPreviousSalaryButton}
+                      onPress={closePenRateForm}
+                    >
+                      <Text style={styles.cancelPreviousSalaryText}>မလုပ်တော့ပါ</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.addPenRateConfirmButton}
+                      onPress={savePreviousSalary}
+                    >
+                      <Text style={styles.addPenRateConfirmText}>
+                        {editingPreviousSalaryId ? 'ပြင်ဆင်မှု သိမ်းမည်' : 'ယခင်လစာ ထည့်မည်'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </KeyboardAvoidingView>
+              </SafeAreaView>
             </Modal>
+
+            <TouchableOpacity
+              style={[styles.addOutlinedButton, styles.addPreviousSalaryButton]}
+              onPress={openPenRateForm}
+              accessibilityRole="button"
+              accessibilityLabel="ယခင်လစာ ထည့်ရန်"
+              activeOpacity={0.7}
+            >
+              <Ionicons name="add-circle-outline" size={22} color="#1565C0" />
+              <Text style={styles.addOutlinedButtonText}>ယခင်လစာ ထည့်ရန်</Text>
+            </TouchableOpacity>
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>ယခု ပင်စင် / လစာနှုန်း</Text>
@@ -578,20 +834,6 @@ export default function CalculatorScreen() {
                 keyboardType="numeric"
                 placeholder="0"
               />
-              <TouchableOpacity
-                style={styles.addOutlinedButton}
-                onPress={isAddingPenRate ? () => setIsAddingPenRate(false) : openPenRateForm}
-                accessibilityRole="button"
-                accessibilityLabel="ယခင်လစာ ထည့်ရန်"
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={isAddingPenRate ? 'close-circle-outline' : 'add-circle-outline'}
-                  size={22}
-                  color="#1565C0"
-                />
-                <Text style={styles.addOutlinedButtonText}>ယခင်လစာ ထည့်ရန်</Text>
-              </TouchableOpacity>
             </View>
 
             {/* Misc Items Input Section */}
@@ -600,10 +842,23 @@ export default function CalculatorScreen() {
 
               {miscItems.map((item) => (
                 <View key={item.id} style={styles.previousSalaryItem}>
-                  <View style={styles.previousSalaryDetails}>
+                  <TouchableOpacity
+                    style={styles.previousSalaryDetails}
+                    onPress={openMiscForm}
+                    accessibilityRole="button"
+                    accessibilityLabel="အခြားပေးငွေ ပြင်ဆင်ရန်"
+                  >
                     <Text style={styles.previousSalaryTitle} numberOfLines={1}>{item.label}</Text>
                     <Text style={styles.previousSalaryEndDate}>{item.operator} {item.amount.toLocaleString()}/-</Text>
-                  </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.removePreviousSalaryButton}
+                    onPress={openMiscForm}
+                    accessibilityRole="button"
+                    accessibilityLabel="အခြားပေးငွေ ပြင်ဆင်ရန်"
+                  >
+                    <Ionicons name="create-outline" size={20} color="#1565C0" />
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.removePreviousSalaryButton}
                     onPress={() => removeMiscItem(item.id)}
@@ -617,29 +872,83 @@ export default function CalculatorScreen() {
 
               <TouchableOpacity
                 style={styles.addOutlinedButton}
-                onPress={() => setIsAddingMisc(!isAddingMisc)}
+                onPress={openMiscForm}
                 accessibilityRole="button"
                 accessibilityLabel="ထပ်ဆောင်းငွေ ထည့်ရန်"
                 activeOpacity={0.7}
               >
-                <Ionicons
-                  name={isAddingMisc ? 'close-circle-outline' : 'add-circle-outline'}
-                  size={22}
-                  color="#1565C0"
-                />
+                <Ionicons name="add-circle-outline" size={22} color="#1565C0" />
                 <Text style={styles.addOutlinedButtonText}>ထပ်ဆောင်းငွေ ထည့်ရန်</Text>
               </TouchableOpacity>
 
               <Modal
                 visible={isAddingMisc}
-                transparent={true}
-                animationType="fade"
-                onRequestClose={() => setIsAddingMisc(false)}
+                animationType="slide"
+                presentationStyle="fullScreen"
+                onRequestClose={closeMiscForm}
               >
-                <View style={styles.modalOverlay}>
-                  <View style={styles.modalDialogBox}>
-                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScrollContent} keyboardShouldPersistTaps="handled">
-                      <Text style={styles.modalHeaderTitle}>အခြားသောပေးငွေ / ဆုငွေ ထည့်ရန်</Text>
+                <SafeAreaView style={styles.fullScreenModal} edges={['top', 'left', 'right', 'bottom']}>
+                  <View style={styles.modalTopBar}>
+                    <Text style={styles.modalTopTitle}>အခြားသောပေးငွေ / ဆုငွေ</Text>
+                    <TouchableOpacity
+                      style={styles.modalCloseButton}
+                      onPress={closeMiscForm}
+                      accessibilityRole="button"
+                      accessibilityLabel="ပိတ်ရန်"
+                    >
+                      <Ionicons name="close" size={26} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </View>
+                  <KeyboardAvoidingView
+                    style={styles.modalKeyboardView}
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                  >
+                    <ScrollView
+                      showsVerticalScrollIndicator={false}
+                      contentContainerStyle={styles.modalBodyContent}
+                      keyboardShouldPersistTaps="handled"
+                    >
+                      <Text style={styles.rateHint}>
+                        ရှိသလောက် တစ်ခါတည်း ထည့်နိုင်သည်။ အတန်းတစ်ခုချင်းကို ပြင်ရန် နှိပ်ပါ၊
+                        "ပြီးပါပြီ" နှိပ်မှ သိမ်းမည်။
+                      </Text>
+
+                      {miscDraftItems.map((item) => (
+                        <View key={item.id} style={styles.previousSalaryItem}>
+                          <TouchableOpacity
+                            style={styles.previousSalaryDetails}
+                            onPress={() => editMiscDraftItem(item)}
+                            accessibilityRole="button"
+                            accessibilityLabel="အခြားပေးငွေ အတန်း ပြင်ဆင်ရန်"
+                          >
+                            <Text style={styles.previousSalaryTitle} numberOfLines={1}>{item.label}</Text>
+                            <Text style={styles.previousSalaryEndDate}>
+                              {item.operator === '-' ? '−' : item.operator === '*' ? '×' : item.operator === '/' ? '÷' : '+'}{' '}
+                              {item.amount.toLocaleString()}/-
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.removePreviousSalaryButton}
+                            onPress={() => editMiscDraftItem(item)}
+                            accessibilityRole="button"
+                            accessibilityLabel="အခြားပေးငွေ အတန်း ပြင်ဆင်ရန်"
+                          >
+                            <Ionicons name="create-outline" size={20} color="#1565C0" />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.removePreviousSalaryButton}
+                            onPress={() => removeMiscDraftItem(item.id)}
+                            accessibilityRole="button"
+                            accessibilityLabel="အခြားပေးငွေ အတန်း ဖယ်ရှားရန်"
+                          >
+                            <Ionicons name="trash-outline" size={20} color="#B3261E" />
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+
+                      <Text style={[styles.label, { marginTop: 12 }]}>
+                        {editingMiscDraftId ? 'အတန်း ပြင်ဆင်ရန်' : 'အတန်း အသစ် ထည့်ရန်'}
+                      </Text>
                       <Text style={styles.label}>အမျိုးအမည် (ဥပမာ - ဆုငွေ / အခြားသောငွေ)</Text>
                       <TextInput
                         style={styles.input}
@@ -647,7 +956,7 @@ export default function CalculatorScreen() {
                         onChangeText={setMiscLabel}
                         placeholder="ဆုငွေ"
                       />
-                      <Text style={[styles.label, { marginTop: 8 }]}>ငွေပမာဏ (ပေါင်းမည်ဆိုလျှင် + နှုတ်မည်ဆိုလျှင် -)</Text>
+                      <Text style={[styles.label, { marginTop: 12 }]}>ငွေပမာဏ (ပေါင်းမည်ဆိုလျှင် + နှုတ်မည်ဆိုလျှင် -)</Text>
                       <View style={styles.operatorRow}>
                         {(['+', '-', '*', '/'] as const).map((op) => (
                           <TouchableOpacity
@@ -679,23 +988,28 @@ export default function CalculatorScreen() {
                         keyboardType="numeric"
                         placeholder="0"
                       />
-                      <View style={styles.previousSalaryFormActions}>
-                        <TouchableOpacity
-                          style={styles.cancelPreviousSalaryButton}
-                          onPress={() => setIsAddingMisc(false)}
-                        >
-                          <Text style={styles.cancelPreviousSalaryText}>မထည့်တော့ပါ</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.addPenRateConfirmButton}
-                          onPress={addMiscItem}
-                        >
-                          <Text style={styles.addPenRateConfirmText}>ထည့်မည်</Text>
-                        </TouchableOpacity>
-                      </View>
+                      <TouchableOpacity style={styles.addBreakdownButton} onPress={addMiscDraftItem}>
+                        <Text style={styles.addBreakdownText}>
+                          {editingMiscDraftId ? 'အတန်း ပြင်ဆင်မှု သိမ်းမည်' : 'အတန်း ထည့်မည်'}
+                        </Text>
+                      </TouchableOpacity>
                     </ScrollView>
-                  </View>
-                </View>
+                    <View style={styles.modalBottomBar}>
+                      <TouchableOpacity
+                        style={styles.cancelPreviousSalaryButton}
+                        onPress={closeMiscForm}
+                      >
+                        <Text style={styles.cancelPreviousSalaryText}>မလုပ်တော့ပါ</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.addPenRateConfirmButton}
+                        onPress={commitMiscItems}
+                      >
+                        <Text style={styles.addPenRateConfirmText}>ပြီးပါပြီ</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </KeyboardAvoidingView>
+                </SafeAreaView>
               </Modal>
             </View>
 
@@ -800,7 +1114,7 @@ export default function CalculatorScreen() {
                 >
                   <Ionicons name="save-outline" size={20} color="#1565C0" />
                   <Text style={styles.actionButtonTextSave} numberOfLines={1}>
-                    {isSavingRecord ? 'သိမ်းနေသည်…' : 'သိမ်းမည်'}
+                    {isSavingRecord ? 'သိမ်းနေသည်…' : editingRecordId ? 'ပြင်သိမ်းမည်' : 'သိမ်းမည်'}
                   </Text>
                 </TouchableOpacity>
 
@@ -987,14 +1301,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  penRateForm: {
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    marginBottom: 10,
-  },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1043,7 +1349,7 @@ const styles = StyleSheet.create({
     color: '#1565C0',
   },
   breakdownHelper: {
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 19,
     color: '#607D8B',
     marginTop: 4,
@@ -1155,11 +1461,6 @@ const styles = StyleSheet.create({
   },
   penRateAmountLabel: {
     marginTop: 10,
-  },
-  previousSalaryFormActions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
   },
   cancelPreviousSalaryButton: {
     flex: 1,
@@ -1372,34 +1673,88 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginLeft: 6,
   },
-  modalOverlay: {
+  fullScreenModal: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+  },
+  modalTopBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 16,
+    justifyContent: 'space-between',
+    backgroundColor: '#1565C0',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 60,
   },
-  modalDialogBox: {
-    width: '100%',
-    maxWidth: 420,
-    maxHeight: '92%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 5,
-  },
-  modalScrollContent: {
-    padding: 20,
-  },
-  modalHeaderTitle: {
+  modalTopTitle: {
+    flex: 1,
+    minWidth: 0,
+    color: '#FFFFFF',
     fontSize: 19,
     fontWeight: 'bold',
+  },
+  modalCloseButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalKeyboardView: {
+    flex: 1,
+  },
+  modalBodyContent: {
+    padding: 18,
+    paddingBottom: 24,
+  },
+  modalBottomBar: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  addPreviousSalaryButton: {
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  editBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#E3F2FD',
+    borderWidth: 1,
+    borderColor: '#90CAF9',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 16,
+  },
+  editBannerTextBox: {
+    flex: 1,
+    minWidth: 0,
+  },
+  editBannerTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
     color: '#1565C0',
-    marginBottom: 14,
-    textAlign: 'center',
-  }
+  },
+  editBannerText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#37474F',
+    marginTop: 2,
+  },
+  editBannerCancel: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  editBannerCancelText: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#B3261E',
+  },
 });

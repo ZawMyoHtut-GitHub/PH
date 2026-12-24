@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
   Alert,
   FlatList,
@@ -106,7 +106,7 @@ export default function RecordsScreen() {
       setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
       if (activeRecord && ids.includes(activeRecord.id)) setActiveRecord(null);
     } catch {
-      Alert.alert('Алдаа', 'Сонгосон тэмдэглэлийг устгаж чадсангүй.');
+      Alert.alert('အမှား', 'ရွေးထားသော မှတ်တမ်းကို ဖျက်၍မရပါ။');
     }
   };
 
@@ -133,6 +133,14 @@ export default function RecordsScreen() {
     );
   };
 
+  const editRecord = (record: CalculationRecord) => {
+    setActiveRecord(null);
+    router.navigate({
+      pathname: '/',
+      params: { editRecordId: record.id, editNonce: String(Date.now()) },
+    });
+  };
+
   const renderRecord = ({ item }: { item: CalculationRecord }) => {
     const isSelected = selectedIds.includes(item.id);
     return (
@@ -147,7 +155,7 @@ export default function RecordsScreen() {
           <Ionicons
             name={isSelected ? 'checkbox' : 'square-outline'}
             size={23}
-            color={isSelected ? '#1B5E20' : '#718078'}
+            color={isSelected ? '#1565C0' : '#718078'}
           />
           <View style={styles.recordInfo}>
             <Text style={styles.recordName} numberOfLines={1}>
@@ -159,11 +167,19 @@ export default function RecordsScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.recordAction}
+          onPress={() => editRecord(item)}
+          accessibilityRole="button"
+          accessibilityLabel="မှတ်တမ်း ပြင်ဆင်ရန်"
+        >
+          <Ionicons name="create-outline" size={20} color="#1565C0" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.recordAction}
           onPress={() => setActiveRecord(item)}
           accessibilityRole="button"
           accessibilityLabel="မှတ်တမ်းအသေးစိတ်ကြည့်ရန်"
         >
-          <Ionicons name="eye-outline" size={20} color="#1B5E20" />
+          <Ionicons name="eye-outline" size={20} color="#1565C0" />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.recordAction}
@@ -261,7 +277,7 @@ export default function RecordsScreen() {
           disabled={!selectedIds.length || isActionRunning}
           accessibilityRole="button"
         >
-          <Ionicons name="print-outline" size={19} color="#1B5E20" />
+          <Ionicons name="print-outline" size={19} color="#1565C0" />
           <Text style={styles.batchPrintText}>Print ထုတ်ရန်</Text>
         </TouchableOpacity>
         {selectedIds.length > 0 && (
@@ -320,6 +336,15 @@ export default function RecordsScreen() {
               </View>
               <View style={styles.detailActions}>
                 <TouchableOpacity
+                  style={[styles.batchButton, styles.batchPrintButton]}
+                  onPress={() => editRecord(activeRecord)}
+                  accessibilityRole="button"
+                  accessibilityLabel="မှတ်တမ်း ပြင်ဆင်ရန်"
+                >
+                  <Ionicons name="create-outline" size={19} color="#1565C0" />
+                  <Text style={styles.batchPrintText}>ဤမှတ်တမ်းကို ပြင်ဆင်ရန်</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
                   style={[styles.batchButton, styles.batchShareButton]}
                   onPress={() => void runPdfAction('share', [activeRecord])}
                   disabled={isActionRunning}
@@ -332,7 +357,7 @@ export default function RecordsScreen() {
                   onPress={() => void runPdfAction('print', [activeRecord])}
                   disabled={isActionRunning}
                 >
-                  <Ionicons name="print-outline" size={19} color="#1B5E20" />
+                  <Ionicons name="print-outline" size={19} color="#1565C0" />
                   <Text style={styles.batchPrintText}>ဤစာရွက်ကို Print ထုတ်ရန်</Text>
                 </TouchableOpacity>
               </View>
@@ -356,35 +381,37 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: '#FFFFFF',
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: 'bold',
   },
   headerSubtitle: {
     color: '#BBDEFB',
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 20,
     marginTop: 3,
   },
   content: {
     flex: 1,
     paddingHorizontal: 14,
     paddingTop: 14,
-    backgroundColor:'#ffffff',
+    backgroundColor: '#F8FAFC',
   },
   searchBox: {
-    minHeight: 46,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#D9E1DB',
+    borderColor: '#B0BEC5',
     paddingHorizontal: 12,
   },
   searchInput: {
     flex: 1,
-    color: '#17211A',
-    fontSize: 14,
+    minWidth: 0,
+    color: '#111111',
+    fontSize: 16,
     paddingVertical: 8,
   },
   selectionToolbar: {
@@ -394,13 +421,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   selectionCount: {
-    color: '#4D5B51',
-    fontSize: 13,
+    color: '#37474F',
+    fontSize: 15,
     fontWeight: '600',
   },
   toolbarAction: {
     color: '#1565C0',
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     paddingVertical: 8,
     paddingHorizontal: 4,
@@ -417,9 +444,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E0E5E1',
-    borderRadius: 10,
-    marginBottom: 9,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    marginBottom: 10,
     paddingHorizontal: 7,
     paddingVertical: 5,
   },
@@ -440,24 +467,24 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   recordName: {
-    color: '#1D2921',
-    fontSize: 15,
+    color: '#263238',
+    fontSize: 16,
     fontWeight: '700',
   },
   recordPeriod: {
-    color: '#68756C',
-    fontSize: 12,
+    color: '#455A64',
+    fontSize: 14,
     marginTop: 3,
   },
   recordTotal: {
     color: '#1565C0',
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     marginTop: 3,
   },
   recordAction: {
-    width: 40,
-    height: 44,
+    width: 44,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -469,15 +496,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   emptyTitle: {
-    color: '#48554C',
-    fontSize: 15,
+    color: '#37474F',
+    fontSize: 16,
     fontWeight: '700',
     textAlign: 'center',
     marginTop: 12,
   },
   emptyHint: {
-    color: '#79857D',
-    fontSize: 13,
+    color: '#455A64',
+    fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
     marginTop: 6,
@@ -486,26 +513,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 8,
     paddingBottom: 10,
-    backgroundColor: '#F2F4F3',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#DCE3DD',
+    borderTopColor: '#E2E8F0',
   },
   batchButton: {
-    minHeight: 46,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: 9,
+    borderRadius: 10,
     paddingHorizontal: 12,
-    marginBottom: 7,
+    marginBottom: 8,
   },
   batchShareButton: {
     backgroundColor: '#1565C0',
   },
   batchShareText: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
   batchPrintButton: {
@@ -515,14 +542,14 @@ const styles = StyleSheet.create({
   },
   batchPrintText: {
     color: '#1565C0',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
   buttonDisabled: {
     opacity: 0.55,
   },
   deleteSelectedButton: {
-    minHeight: 38,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -530,12 +557,12 @@ const styles = StyleSheet.create({
   },
   deleteSelectedText: {
     color: '#B3261E',
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
   },
   modalSafeArea: {
     flex: 1,
-    backgroundColor: '#F2F4F3',
+    backgroundColor: '#F8FAFC',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -547,12 +574,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: '700',
   },
   closeModalText: {
     color: '#BBDEFB',
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
   modalContent: {
@@ -561,38 +588,39 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    padding: 13,
-    marginBottom: 10,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E0E5E1',
+    borderColor: '#E2E8F0',
   },
   detailName: {
     color: '#1565C0',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '700',
   },
   detailPeriod: {
-    color: '#555F58',
-    fontSize: 13,
+    color: '#455A64',
+    fontSize: 14,
     marginTop: 4,
   },
   detailSectionTitle: {
     color: '#1565C0',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     marginBottom: 6,
   },
   detailLine: {
-    color: '#4F5A52',
-    fontSize: 13,
+    color: '#37474F',
+    fontSize: 15,
+    lineHeight: 21,
     paddingVertical: 4,
     borderBottomWidth: 1,
     borderBottomColor: '#F0F2F0',
   },
   detailSubtotal: {
-    color: '#252D27',
-    fontSize: 13,
+    color: '#263238',
+    fontSize: 15,
     fontWeight: '700',
     marginTop: 9,
   },
@@ -609,12 +637,12 @@ const styles = StyleSheet.create({
   detailTotalLabel: {
     color: '#1565C0',
     fontWeight: '700',
-    fontSize: 15,
+    fontSize: 16,
   },
   detailTotalValue: {
     color: '#1565C0',
     fontWeight: '700',
-    fontSize: 16,
+    fontSize: 20,
   },
   detailActions: {
     marginTop: 2,

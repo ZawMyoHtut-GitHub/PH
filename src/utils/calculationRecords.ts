@@ -55,3 +55,22 @@ export async function deleteCalculationRecords(ids: string[]): Promise<Calculati
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
   return remaining;
 }
+
+export async function updateCalculationRecord(
+  id: string,
+  record: NewCalculationRecord,
+): Promise<CalculationRecord | null> {
+  const existing = await getCalculationRecords();
+  const index = existing.findIndex((item) => item.id === id);
+  if (index < 0) return null;
+
+  const updatedRecord: CalculationRecord = {
+    ...record,
+    id,
+    savedAt: new Date().toISOString(),
+  };
+  const updated = [...existing];
+  updated[index] = updatedRecord;
+  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  return updatedRecord;
+}

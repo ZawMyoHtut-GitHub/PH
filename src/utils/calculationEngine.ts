@@ -231,9 +231,8 @@ function calculateAllowanceLinesForSegment(
   endDate: Date,
   allowanceRates: AllowanceRate[],
 ): CalculationLine[] {
-  if (!allowanceRates.length) {
-    throw new Error('ဆက်တင်များတွင် ထောက်ပံ့ကြေးအကျုံးဝင်ရက်စွဲနှင့် နှုန်းထားကို အရင်ထည့်ပါ။');
-  }
+  // No allowance configured in Settings: no allowance for any part.
+  if (!allowanceRates.length) return [];
 
   const sortedRates = allowanceRates
     .map((rate) => ({
@@ -258,12 +257,22 @@ function calculateAllowanceLinesForSegment(
   sortedRates.forEach((rate, index) => {
     if (dateOnlyCompare(rate.effectiveDateValue, startDate) <= 0) activeIndex = index;
   });
-  if (activeIndex < 0) {
-    throw new Error('တွက်မည့်ကာလအစရက်အတွက် ထောက်ပံ့ကြေးနှုန်းထား မရှိပါ။ Settings တွင် အရင်ရက်စွဲနှုန်းထား ထည့်ပါ။');
-  }
-
   const lines: CalculationLine[] = [];
   let segmentStart = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+
+  if (activeIndex < 0) {
+    // The segment starts before the first allowance effective date.
+    // Allowance did not exist for that earlier part, so it is simply not
+    // calculated there; allowance starts at the first effective date.
+    const firstEffectiveDate = sortedRates[0].effectiveDateValue;
+    if (dateOnlyCompare(firstEffectiveDate, endDate) > 0) return [];
+    activeIndex = 0;
+    segmentStart = new Date(
+      firstEffectiveDate.getFullYear(),
+      firstEffectiveDate.getMonth(),
+      firstEffectiveDate.getDate(),
+    );
+  }
 
   while (segmentStart <= endDate) {
     const activeRate = sortedRates[activeIndex];
