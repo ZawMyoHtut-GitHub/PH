@@ -541,7 +541,7 @@ export default function CalculatorScreen() {
           {/* Input Card */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>တွက်ချက်မည့် ရက်စွဲနှင့်နှုန်းထားများ</Text>
-            <Text style={styles.rateHint}>ထောက်ပံ့ကြေးနှုန်းထားကို Settings တွင်ထည့်ထားသော ရက်အလိုက်တွက်မည်ဖြစ်သည်။</Text>
+            <Text style={styles.rateHint}>ထောက်ပံ့ကြေးကို Settings တွင် ထည့်ထားသော အကျုံးဝင်ရက်မှစ၍ တွက်မည်။ ထိုရက်မတိုင်မီ ကာလအတွက် ထောက်ပံ့ကြေး မတွက်ပါ။</Text>
 
 
 
