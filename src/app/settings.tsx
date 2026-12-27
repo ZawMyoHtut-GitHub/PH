@@ -46,7 +46,7 @@ export default function SettingsScreen() {
   const [effectiveDate, setEffectiveDate] = useState(() => new Date());
   const [showEffectiveDatePicker, setShowEffectiveDatePicker] = useState(false);
   const [allowanceAmountInput, setAllowanceAmountInput] = useState('');
-  const [useHandwritingFont, setUseHandwritingFont] = useState(true);
+  const [useHandwritingFont, setUseHandwritingFont] = useState(false);
 
   const loadSignatories = async () => {
     try {
