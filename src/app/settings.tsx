@@ -9,6 +9,7 @@ import {
   Alert,
   Modal,
   Platform,
+  Switch,
   Linking,
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -28,6 +29,7 @@ export interface Signatory {
 }
 
 const STORAGE_KEY = 'PENSION_HELPER_SIGNATORIES';
+const HANDWRITING_FONT_KEY = 'PENSION_HELPER_USE_HANDWRITING_FONT';
 
 const DEFAULT_SIGNATORIES: Signatory[] = [
   { id: '1', name: 'ဦးစိစစ်' },
@@ -44,6 +46,7 @@ export default function SettingsScreen() {
   const [effectiveDate, setEffectiveDate] = useState(() => new Date());
   const [showEffectiveDatePicker, setShowEffectiveDatePicker] = useState(false);
   const [allowanceAmountInput, setAllowanceAmountInput] = useState('');
+  const [useHandwritingFont, setUseHandwritingFont] = useState(true);
 
   const loadSignatories = async () => {
     try {
@@ -78,12 +81,26 @@ export default function SettingsScreen() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadSignatories();
     loadAllowanceRates();
+    AsyncStorage.getItem(HANDWRITING_FONT_KEY)
+      .then((stored) => {
+        if (stored !== null) setUseHandwritingFont(stored === 'true');
+      })
+      .catch(() => {});
   }, []);
 
   const saveSignatories = async (newSignatories: Signatory[]) => {
     try {
       setSignatories(newSignatories);
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(newSignatories));
+    } catch {
+      Alert.alert('အမှား', 'သိမ်းဆည်း၍ မရပါ။');
+    }
+  };
+
+  const toggleHandwritingFont = async (value: boolean) => {
+    setUseHandwritingFont(value);
+    try {
+      await AsyncStorage.setItem(HANDWRITING_FONT_KEY, value ? 'true' : 'false');
     } catch {
       Alert.alert('အမှား', 'သိမ်းဆည်း၍ မရပါ။');
     }
@@ -229,6 +246,25 @@ export default function SettingsScreen() {
             </View>
             <Ionicons name="chevron-forward" size={20} color="#666666" />
           </TouchableOpacity>
+
+          <View style={styles.menuButton}>
+            <View style={[styles.menuButtonLeft, styles.switchRowText]}>
+              <View style={styles.menuIconBox}>
+                <Ionicons name="create-outline" size={20} color="#1565C0" />
+              </View>
+              <View style={styles.switchRowText}>
+                <Text style={styles.menuButtonTitle}>လက်ရေးဖောင့် သုံးမည်</Text>
+                <Text style={styles.menuButtonSubtitle}>Print / PDF ထုတ်ရာတွင်သာ သုံးမည်</Text>
+              </View>
+            </View>
+            <Switch
+              value={useHandwritingFont}
+              onValueChange={toggleHandwritingFont}
+              trackColor={{ false: '#B0BEC5', true: '#90CAF9' }}
+              thumbColor={useHandwritingFont ? '#1565C0' : '#ECEFF1'}
+              accessibilityLabel="လက်ရေးဖောင့် သုံးမည်"
+            />
+          </View>
         </View>
 
         {/* About App Card */}
@@ -512,6 +548,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     marginTop: 8,
+  },
+  switchRowText: {
+    flex: 1,
+    minWidth: 0,
   },
   menuButtonLeft: {
     flexDirection: 'row',
