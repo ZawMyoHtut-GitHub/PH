@@ -343,7 +343,6 @@ export default function SettingsScreen() {
                 <Text style={styles.menuButtonTitle}>သက်စွန့်စရိတ် နှုန်းထားများ</Text>
                 <Text style={styles.menuButtonSubtitle}>
                   နှုန်းထားစာရင်း ({effectiveLifeRiskRates.length} ခု)
-                  {lifeRiskRates.length === 0 ? ' · မူရင်းနှုန်းထားများ' : ''}
                 </Text>
               </View>
             </View>
