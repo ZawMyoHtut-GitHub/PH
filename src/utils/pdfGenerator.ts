@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PRINT_FONT_BASE64 } from './printFont';
 
 const STORAGE_KEY = 'PENSION_HELPER_SIGNATORIES';
+const HANDWRITING_FONT_KEY = 'PENSION_HELPER_USE_HANDWRITING_FONT';
 let isPdfActionInProgress = false;
 
 function decodeBase64(base64: string): Uint8Array {
@@ -117,6 +118,17 @@ async function performPdfOperation(
     }
   } catch (e) {
     console.error('Failed to load signatories for PDF', e);
+  }
+
+  // Handwriting font setting (Settings toggle, default ON).
+  let useHandwritingFont = true;
+  try {
+    const storedFontSetting = await AsyncStorage.getItem(HANDWRITING_FONT_KEY);
+    if (storedFontSetting !== null) {
+      useHandwritingFont = storedFontSetting === 'true';
+    }
+  } catch {
+    useHandwritingFont = true;
   }
 
   const now = new Date();
@@ -297,7 +309,7 @@ async function performPdfOperation(
   // Print/PDF only: embedded Z09-LatYaySat + blue. If the embedded
   // font data is missing/invalid, fall back to the previous font stack.
   const printFontFace =
-    PRINT_FONT_BASE64 && PRINT_FONT_BASE64.length > 1000
+    useHandwritingFont && PRINT_FONT_BASE64 && PRINT_FONT_BASE64.length > 1000
       ? `@font-face { font-family: 'Z09-LatYaySat'; src: url(data:font/ttf;base64,${PRINT_FONT_BASE64}) format('truetype'); font-weight: normal; font-style: normal; }`
       : '';
 
@@ -309,7 +321,7 @@ async function performPdfOperation(
         <style>
           ${printFontFace}
           body {
-            font-family: 'Z09-LatYaySat', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
+            font-family: ${useHandwritingFont ? "'Z09-LatYaySat', " : ''}'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
             font-size: 13px;
             color: #1565C0;
             margin: 0;
