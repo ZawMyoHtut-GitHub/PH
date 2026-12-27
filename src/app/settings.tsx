@@ -27,6 +27,7 @@ import {
   LIFE_RISK_RATES_STORAGE_KEY,
 } from '@/utils/pensionType';
 import type { DatedRate } from '@/utils/pensionType';
+import FormulaBuilderScreen from '@/components/FormulaBuilderScreen';
 
 export interface Signatory {
   id: string;
@@ -57,6 +58,7 @@ export default function SettingsScreen() {
   const [lifeRiskEffectiveDate, setLifeRiskEffectiveDate] = useState(() => new Date());
   const [showLifeRiskDatePicker, setShowLifeRiskDatePicker] = useState(false);
   const [lifeRiskAmountInput, setLifeRiskAmountInput] = useState('');
+  const [isFormulaBuilderVisible, setIsFormulaBuilderVisible] = useState(false);
 
   const loadSignatories = async () => {
     try {
@@ -349,6 +351,26 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={20} color="#666666" />
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={() => setIsFormulaBuilderVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="အတုံးတွက်နည်းများ ဖွင့်ရန်"
+          >
+            <View style={[styles.menuButtonLeft, styles.switchRowText]}>
+              <View style={styles.menuIconBox}>
+                <Ionicons name="apps-outline" size={20} color="#1565C0" />
+              </View>
+              <View style={styles.switchRowText}>
+                <Text style={styles.menuButtonTitle}>အတုံးတွက်နည်းများ</Text>
+                <Text style={styles.menuButtonSubtitle}>
+                  တွက်နည်းကို အတုံးလေးတွေ စီပြီး ဖန်တီးရန် / သုံးရန်
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#666666" />
+          </TouchableOpacity>
+
           <View style={styles.menuButton}>
             <View style={[styles.menuButtonLeft, styles.switchRowText]}>
               <View style={styles.menuIconBox}>
@@ -410,6 +432,18 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Formula Builder (full-screen page) */}
+      <Modal
+        visible={isFormulaBuilderVisible}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setIsFormulaBuilderVisible(false)}
+      >
+        {isFormulaBuilderVisible && (
+          <FormulaBuilderScreen onClose={() => setIsFormulaBuilderVisible(false)} />
+        )}
+      </Modal>
 
       {/* Signatory Management Modal / Sheet */}
       <Modal
