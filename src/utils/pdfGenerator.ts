@@ -237,6 +237,7 @@ async function performPdfOperation(
           </tr>
         </table>
 
+        ${result.allowanceLines.length > 0 && Number(String(result.allowanceSubtotal).replace(/,/g, '')) !== 0 ? `
         <div class="section-heading" style="margin-top: 20px;">၂။ ထောက်ပံ့ကြေး</div>
         <table>
           ${renderTableRows(result.allowanceLines)}
@@ -248,6 +249,7 @@ async function performPdfOperation(
             <td style="width: 20%; text-align: right; padding: 4px 0;">${result.allowanceSubtotal}</td>
           </tr>
         </table>
+        ` : ''}
 
 
 
@@ -257,10 +259,12 @@ async function performPdfOperation(
                 <td style="width: 40%; text-align: left; padding: 6px 0;">ပင်စင်</td>
                 <td style="width: 20%; text-align: right; padding: 6px 0;">${result.penSubtotal||'-'}</td>
             </tr>
+            ${result.allowanceLines.length > 0 && Number(String(result.allowanceSubtotal).replace(/,/g, '')) !== 0 ? `
             <tr >
                 <td style="width: 40%; text-align: left; padding: 6px 0;">ထောက်ပံ့ကြေး</td>
                 <td style="width: 20%; text-align: right; padding: 6px 0;">${result.allowanceSubtotal||'-'}</td>
             </tr>
+            ` : ''}
             ${result.miscItems && result.miscItems.length > 0 ? `
                 <tr >
                   <td style="width: 40%; text-align: left; padding: 6px 0;">ဆုငွေ(သို့)အခြား</td>
@@ -290,7 +294,7 @@ async function performPdfOperation(
     })
     .join('');
 
-  // Print/PDF only: embedded Z09-LatYaySat + ink blue. If the embedded
+  // Print/PDF only: embedded Z09-LatYaySat + blue. If the embedded
   // font data is missing/invalid, fall back to the previous font stack.
   const printFontFace =
     PRINT_FONT_BASE64 && PRINT_FONT_BASE64.length > 1000
@@ -307,7 +311,7 @@ async function performPdfOperation(
           body {
             font-family: 'Z09-LatYaySat', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
             font-size: 13px;
-            color: #14348F;
+            color: #1565C0;
             margin: 0;
             padding: 0;
           }
@@ -351,7 +355,7 @@ async function performPdfOperation(
             width: 100%;
             border-collapse: collapse;
             margin-top: 6px;
-            border-top: 1px solid #5B6FA6;
+            border-top: 1px solid #64B5F6;
             font-weight: bold;
             padding-top: 4px;
             margin-left: 10px;
@@ -360,8 +364,8 @@ async function performPdfOperation(
             width: 100%;
             border-collapse: collapse;
             margin-top: 20px;
-            border-top: 2px solid #14348F;
-            border-bottom: 2px solid #14348F;
+            border-top: 2px solid #1565C0;
+            border-bottom: 2px solid #1565C0;
             font-weight: bold;
             font-size: 13px;
             padding: 8px 0;
@@ -397,8 +401,8 @@ async function performPdfOperation(
             background-color: currentColor;
           }
           .badge-success {
-            background-color: #E3E9F7;
-            color: #14348F;
+            background-color: #E3F2FD;
+            color: #1565C0;
           }
         </style>
       </head>
