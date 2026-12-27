@@ -1057,7 +1057,8 @@ export default function CalculatorScreen() {
                 </View>
               </View>
 
-              {/* Allowance Section */}
+              {/* Allowance Section (hidden when there is no allowance) */}
+              {result.allowanceLines.length > 0 && Number(String(result.allowanceSubtotal).replace(/,/g, '')) !== 0 && (
               <View style={styles.sectionBox}>
                 <Text style={styles.sectionHeaderTitle}>၂။ ထောက်ပံ့ကြေး</Text>
                 {result.allowanceLines.map((line, idx) => (
@@ -1078,11 +1079,12 @@ export default function CalculatorScreen() {
                   <Text style={styles.subtotalValue}>{result.allowanceSubtotal}</Text>
                 </View>
               </View>
+              )}
 
               {/* Misc Items Section */}
             {result.miscItems && result.miscItems.length > 0 && (
               <View style={styles.sectionBox}>
-                <Text style={styles.sectionHeaderTitle}>၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
+                <Text style={styles.sectionHeaderTitle}>{result.allowanceLines.length > 0 && Number(String(result.allowanceSubtotal).replace(/,/g, '')) !== 0 ? '၃' : '၂'}။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
                 {result.miscItems.map((item, idx) => (
                   <View key={idx} style={styles.calcRow}>
                     <View style={styles.calcRowLeft}>
