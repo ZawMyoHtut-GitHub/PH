@@ -4,6 +4,12 @@ import { File, Paths } from 'expo-file-system';
 import { CalculationResult, evaluateBreakdown } from './calculationEngine';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PRINT_FONT_BASE64 } from './printFont';
+import { PYIDAUNGSU_FONT_BASE64_PART1 } from './printFontPyidaungsu1';
+import { PYIDAUNGSU_FONT_BASE64_PART2 } from './printFontPyidaungsu2';
+import { PYIDAUNGSU_FONT_BASE64_PART3 } from './printFontPyidaungsu3';
+
+const PYIDAUNGSU_FONT_BASE64 =
+  PYIDAUNGSU_FONT_BASE64_PART1 + PYIDAUNGSU_FONT_BASE64_PART2 + PYIDAUNGSU_FONT_BASE64_PART3;
 
 const STORAGE_KEY = 'PENSION_HELPER_SIGNATORIES';
 const HANDWRITING_FONT_KEY = 'PENSION_HELPER_USE_HANDWRITING_FONT';
@@ -120,15 +126,15 @@ async function performPdfOperation(
     console.error('Failed to load signatories for PDF', e);
   }
 
-  // Handwriting font setting (Settings toggle, default ON).
-  let useHandwritingFont = true;
+  // Handwriting font setting (Settings toggle, default OFF: Pyidaungsu is the default print font).
+  let useHandwritingFont = false;
   try {
     const storedFontSetting = await AsyncStorage.getItem(HANDWRITING_FONT_KEY);
     if (storedFontSetting !== null) {
       useHandwritingFont = storedFontSetting === 'true';
     }
   } catch {
-    useHandwritingFont = true;
+    useHandwritingFont = false;
   }
 
   const now = new Date();
@@ -308,9 +314,12 @@ async function performPdfOperation(
 
   // Print/PDF only: embedded Z09-LatYaySat + blue. If the embedded
   // font data is missing/invalid, fall back to the previous font stack.
+  const chosenPrintFont = useHandwritingFont
+    ? { name: 'Z09-LatYaySat', base64: PRINT_FONT_BASE64 }
+    : { name: 'Pyidaungsu', base64: PYIDAUNGSU_FONT_BASE64 };
   const printFontFace =
-    useHandwritingFont && PRINT_FONT_BASE64 && PRINT_FONT_BASE64.length > 1000
-      ? `@font-face { font-family: 'Z09-LatYaySat'; src: url(data:font/ttf;base64,${PRINT_FONT_BASE64}) format('truetype'); font-weight: normal; font-style: normal; }`
+    chosenPrintFont.base64 && chosenPrintFont.base64.length > 1000
+      ? `@font-face { font-family: '${chosenPrintFont.name}'; src: url(data:font/ttf;base64,${chosenPrintFont.base64}) format('truetype'); font-weight: normal; font-style: normal; }`
       : '';
 
   const htmlContent = `
@@ -321,7 +330,7 @@ async function performPdfOperation(
         <style>
           ${printFontFace}
           body {
-            font-family: ${useHandwritingFont ? "'Z09-LatYaySat', " : ''}'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
+            font-family: '${chosenPrintFont.name}', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
             font-size: 13px;
             color: #1565C0;
             margin: 0;
