@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppFeedback } from '@/components/AppFeedback';
 import {
   blockText,
   buildSeedStore,
@@ -71,6 +71,7 @@ interface FormulaBuilderScreenProps {
 }
 
 export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenProps) {
+  const { showAlert, showToast } = useAppFeedback();
   const [store, setStore] = useState<FormulaStore | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('use');
@@ -119,7 +120,7 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
     try {
       await saveFormulaStore(next);
     } catch {
-      Alert.alert('သိမ်းမရပါ', 'တွက်နည်းများ သိမ်းရာတွင် အမှားဖြစ်ပါသည်။');
+      showAlert('သိမ်းမရပါ', 'တွက်နည်းများ သိမ်းရာတွင် အမှားဖြစ်ပါသည်။');
     }
   }, []);
 
@@ -213,6 +214,7 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
       onSave: (name) => {
         const group: GroupDef = { id: newId('group'), name, parentGroupId };
         void persist({ ...store, groups: [...store.groups, group] });
+        showToast('အဖွဲ့ ဖန်တီးပြီးပါပြီ');
       },
     });
   };
@@ -232,7 +234,7 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
   const deleteGroup = (group: GroupDef) => {
     const groupIds = subtreeGroupIds(store, group.id);
     const formulaCount = subtreeFormulas(store, group.id).length;
-    Alert.alert(
+    showAlert(
       'အဖွဲ့ ဖျက်မည်',
       `"${group.name}" အဖွဲ့နှင့် အထဲရှိ အဖွဲ့ခွဲများ၊ တွက်နည်း ${formulaCount} ခု အားလုံး ပျက်သွားပါမည်။`,
       [
@@ -259,7 +261,7 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
         item.id !== formula.id &&
         item.blocks.some((block) => block.kind === 'formulaRef' && block.formulaId === formula.id),
     );
-    Alert.alert(
+    showAlert(
       'တွက်နည်း ဖျက်မည်',
       usedBy.length > 0
         ? `"${formula.name}" ကို အခြားတွက်နည်း ${usedBy.length} ခုက ချိတ်သုံးနေပါသည်။ ဖျက်လိုက်ပါက ထိုတွက်နည်းများ အလုပ်မလုပ်တော့ပါ။`
@@ -287,19 +289,20 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
       value: '',
       onSave: (name) => {
         if (store.variables.some((item) => item.name === name)) {
-          Alert.alert('ရှိနှင့်ပြီးသား', `"${name}" မသိကိန်း ရှိနှင့်ပြီးသား ဖြစ်ပါသည်။`);
+          showAlert('ရှိနှင့်ပြီးသား', `"${name}" မသိကိန်း ရှိနှင့်ပြီးသား ဖြစ်ပါသည်။`);
           return;
         }
         void persist({
           ...store,
           variables: [...store.variables, { id: newId('var'), name }],
         });
+        showToast('မသိကိန်း ဖန်တီးပြီးပါပြီ');
       },
     });
   };
 
   const resetToSeed = () => {
-    Alert.alert(
+    showAlert(
       'မူလအတိုင်း ပြန်ထားမည်',
       'ကိုယ်တိုင် ဖန်တီးထားသော အဖွဲ့များ၊ တွက်နည်းများ၊ မသိကိန်းများ အားလုံး ပျက်ပြီး မူလတွက်နည်းများ ပြန်ဖြစ်သွားပါမည်။',
       [
@@ -330,12 +333,12 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
     if (!editor) return;
     const name = editor.name.trim();
     if (!name) {
-      Alert.alert('နာမည် လိုအပ်ပါသည်', 'တွက်နည်းအတွက် နာမည် ပေးပါ။');
+      showAlert('နာမည် လိုအပ်ပါသည်', 'တွက်နည်းအတွက် နာမည် ပေးပါ။');
       return;
     }
     const error = validateBlocks(store, editor.blocks, editor.formulaId ?? undefined);
     if (error) {
-      Alert.alert('တွက်နည်း စစ်ဆေးပါ', error);
+      showAlert('တွက်နည်း စစ်ဆေးပါ', error);
       return;
     }
     if (editor.formulaId) {
@@ -357,6 +360,7 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
       });
     }
     setEditor(null);
+    showToast('တွက်နည်း သိမ်းပြီးပါပြီ');
   };
 
   // ----- tree rendering ------------------------------------------------------
@@ -916,7 +920,7 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
                       onPress={() => {
                         const parsed = parseNumberInput(constantText);
                         if (parsed === null) {
-                          Alert.alert('ကိန်းသေ စစ်ဆေးပါ', 'ကိန်းသေ တန်ဖိုး မှန်ကန်စွာ ထည့်ပါ။');
+                          showAlert('ကိန်းသေ စစ်ဆေးပါ', 'ကိန်းသေ တန်ဖိုး မှန်ကန်စွာ ထည့်ပါ။');
                           return;
                         }
                         appendBlock({ kind: 'constant', value: parsed });
@@ -1006,7 +1010,7 @@ export default function FormulaBuilderScreen({ onClose }: FormulaBuilderScreenPr
                 onPress={() => {
                   const name = namePrompt?.value.trim() ?? '';
                   if (!name) {
-                    Alert.alert('နာမည် လိုအပ်ပါသည်', 'နာမည် ထည့်ပေးပါ။');
+                    showAlert('နာမည် လိုအပ်ပါသည်', 'နာမည် ထည့်ပေးပါ။');
                     return;
                   }
                   const onSave = namePrompt?.onSave;

@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import {
-  Alert,
   FlatList,
   Modal,
   SafeAreaView as NativeSafeAreaView,
@@ -15,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { AppFeedbackHost, useAppFeedback } from '@/components/AppFeedback';
 import {
   deleteCalculationRecords,
   getCalculationRecords,
@@ -23,6 +23,7 @@ import {
 import { generateAndSharePdf } from '@/utils/pdfGenerator';
 
 export default function RecordsScreen() {
+  const { showAlert, showToast } = useAppFeedback();
   const [records, setRecords] = useState<CalculationRecord[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -38,7 +39,7 @@ export default function RecordsScreen() {
           if (isActive) setRecords(savedRecords);
         })
         .catch(() => {
-          if (isActive) Alert.alert('အမှား', 'မှတ်တမ်းများကို ဖတ်၍မရပါ။');
+          if (isActive) showAlert('အမှား', 'မှတ်တမ်းများကို ဖတ်၍မရပါ။');
         });
       return () => {
         isActive = false;
@@ -67,7 +68,7 @@ export default function RecordsScreen() {
 
   const runPdfAction = async (mode: 'share' | 'print', selected: CalculationRecord[]) => {
     if (selected.length === 0) {
-      Alert.alert('မှတ်တမ်းရွေးပါ', 'PDF/Print ထုတ်ရန် အနည်းဆုံးမှတ်တမ်းတစ်ခု ရွေးပါ။');
+      showAlert('မှတ်တမ်းရွေးပါ', 'PDF/Print ထုတ်ရန် အနည်းဆုံးမှတ်တမ်းတစ်ခု ရွေးပါ။');
       return;
     }
     if (actionLock.current) return;
@@ -91,7 +92,7 @@ export default function RecordsScreen() {
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'အမှားဖြစ်ပွားပါသည်။';
-      Alert.alert(mode === 'share' ? 'PDF ထုတ်မရပါ' : 'Print မဖွင့်နိုင်ပါ', message);
+      showAlert(mode === 'share' ? 'PDF ထုတ်မရပါ' : 'Print မဖွင့်နိုင်ပါ', message);
     } finally {
       clearTimeout(safetyTimer);
       actionLock.current = false;
@@ -105,13 +106,14 @@ export default function RecordsScreen() {
       setRecords(remaining);
       setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
       if (activeRecord && ids.includes(activeRecord.id)) setActiveRecord(null);
+      showToast('မှတ်တမ်း ဖျက်ပြီးပါပြီ');
     } catch {
-      Alert.alert('အမှား', 'ရွေးထားသော မှတ်တမ်းကို ဖျက်၍မရပါ။');
+      showAlert('အမှား', 'ရွေးထားသော မှတ်တမ်းကို ဖျက်၍မရပါ။');
     }
   };
 
   const confirmDelete = (record: CalculationRecord) => {
-    Alert.alert(
+    showAlert(
       'မှတ်တမ်းဖျက်ရန်',
       `${record.rankAndName || 'အမည်မသိ'} ၏ မှတ်တမ်းကို ဖျက်မှာ သေချာပါသလား။`,
       [
@@ -123,7 +125,7 @@ export default function RecordsScreen() {
 
   const confirmDeleteSelected = () => {
     if (!selectedRecords.length) return;
-    Alert.alert(
+    showAlert(
       'မှတ်တမ်းများဖျက်ရန်',
       `ရွေးထားသော ${selectedRecords.length} ခုကို ဖျက်မှာ သေချာပါသလား။`,
       [
@@ -302,6 +304,7 @@ export default function RecordsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setActiveRecord(null)}
       >
+        <AppFeedbackHost />
         <NativeSafeAreaView style={styles.modalSafeArea}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>တွက်ချက်မှုအသေးစိတ်</Text>

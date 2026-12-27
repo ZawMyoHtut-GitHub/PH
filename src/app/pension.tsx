@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -14,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppFeedback } from '@/components/AppFeedback';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useFocusEffect } from 'expo-router';
@@ -61,6 +61,7 @@ async function loadRates(key: string): Promise<DatedRate[] | null> {
 }
 
 export default function PensionTypeScreen() {
+  const { showAlert } = useAppFeedback();
   const [methodId, setMethodId] = useState<PensionMethodId>('post-2014');
   const [typeId, setTypeId] = useState<PensionTypeId>('superannuation');
   const [lastPayInput, setLastPayInput] = useState('');
@@ -154,11 +155,11 @@ export default function PensionTypeScreen() {
 
   const handleCalculate = () => {
     if (!lastPayInput.trim() || !Number.isFinite(lastPay) || lastPay <= 0) {
-      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'နောက်ဆုံးထုတ်လစာကို မှန်ကန်စွာ ထည့်ပါ။');
+      showAlert('အချက်အလက် စစ်ဆေးပါ', 'နောက်ဆုံးထုတ်လစာကို မှန်ကန်စွာ ထည့်ပါ။');
       return;
     }
     if (!serviceYearsInput.trim() || !Number.isFinite(serviceYears) || serviceYears <= 0) {
-      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'လုပ်သက် (နှစ်) ကို မှန်ကန်စွာ ထည့်ပါ။');
+      showAlert('အချက်အလက် စစ်ဆေးပါ', 'လုပ်သက် (နှစ်) ကို မှန်ကန်စွာ ထည့်ပါ။');
     }
   };
 

@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  Alert,
   Modal,
   Platform,
   Switch,
@@ -17,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+import { AppFeedbackHost, useAppFeedback } from '@/components/AppFeedback';
 import {
   ALLOWANCE_RATES_STORAGE_KEY,
   formatAllowanceEffectiveDate,
@@ -44,6 +44,7 @@ const DEFAULT_SIGNATORIES: Signatory[] = [
 ];
 
 export default function SettingsScreen() {
+  const { showAlert, showToast } = useAppFeedback();
   const [signatories, setSignatories] = useState<Signatory[]>(DEFAULT_SIGNATORIES);
   const [newName, setNewName] = useState('');
   const [isSignatoryModalVisible, setIsSignatoryModalVisible] = useState(false);
@@ -124,7 +125,7 @@ export default function SettingsScreen() {
       setSignatories(newSignatories);
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(newSignatories));
     } catch {
-      Alert.alert('အမှား', 'သိမ်းဆည်း၍ မရပါ။');
+      showAlert('အမှား', 'သိမ်းဆည်း၍ မရပါ။');
     }
   };
 
@@ -133,7 +134,7 @@ export default function SettingsScreen() {
     try {
       await AsyncStorage.setItem(HANDWRITING_FONT_KEY, value ? 'true' : 'false');
     } catch {
-      Alert.alert('အမှား', 'သိမ်းဆည်း၍ မရပါ။');
+      showAlert('အမှား', 'သိမ်းဆည်း၍ မရပါ။');
     }
   };
 
@@ -176,8 +177,9 @@ export default function SettingsScreen() {
       await AsyncStorage.setItem(ALLOWANCE_RATES_STORAGE_KEY, JSON.stringify(updated));
       setAllowanceRates(updated);
       setAllowanceAmountInput('');
+      showToast('ထောက်ပံ့ကြေးနှုန်း သိမ်းပြီးပါပြီ');
     } catch (error) {
-      Alert.alert('အချက်အလက် စစ်ဆေးပါ', error instanceof Error ? error.message : 'သိမ်းဆည်း၍ မရပါ။');
+      showAlert('အချက်အလက် စစ်ဆေးပါ', error instanceof Error ? error.message : 'သိမ်းဆည်း၍ မရပါ။');
     }
   };
 
@@ -187,7 +189,7 @@ export default function SettingsScreen() {
       await AsyncStorage.setItem(ALLOWANCE_RATES_STORAGE_KEY, JSON.stringify(updated));
       setAllowanceRates(updated);
     } catch {
-      Alert.alert('အမှား', 'ထောက်ပံ့ကြေးနှုန်းထားကို ဖျက်၍မရပါ။');
+      showAlert('အမှား', 'ထောက်ပံ့ကြေးနှုန်းထားကို ဖျက်၍မရပါ။');
     }
   };
 
@@ -230,8 +232,9 @@ export default function SettingsScreen() {
       await AsyncStorage.setItem(LIFE_RISK_RATES_STORAGE_KEY, JSON.stringify(updated));
       setLifeRiskRates(updated);
       setLifeRiskAmountInput('');
+      showToast('သက်စွန့်စရိတ်နှုန်း သိမ်းပြီးပါပြီ');
     } catch (error) {
-      Alert.alert('အချက်အလက် စစ်ဆေးပါ', error instanceof Error ? error.message : 'သိမ်းဆည်း၍ မရပါ။');
+      showAlert('အချက်အလက် စစ်ဆေးပါ', error instanceof Error ? error.message : 'သိမ်းဆည်း၍ မရပါ။');
     }
   };
 
@@ -241,13 +244,13 @@ export default function SettingsScreen() {
       await AsyncStorage.setItem(LIFE_RISK_RATES_STORAGE_KEY, JSON.stringify(updated));
       setLifeRiskRates(updated);
     } catch {
-      Alert.alert('အမှား', 'သက်စွန့်စရိတ်နှုန်းထားကို ဖျက်၍မရပါ။');
+      showAlert('အမှား', 'သက်စွန့်စရိတ်နှုန်းထားကို ဖျက်၍မရပါ။');
     }
   };
 
   const addSignatory = () => {
     if (!newName.trim()) {
-      Alert.alert('သတိပေးချက်', 'ကျေးဇူးပြု၍ အမည်ထည့်ပါ။');
+      showAlert('သတိပေးချက်', 'ကျေးဇူးပြု၍ အမည်ထည့်ပါ။');
       return;
     }
     const newSig: Signatory = {
@@ -268,7 +271,7 @@ export default function SettingsScreen() {
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert('ဖွင့်၍မရပါ', 'သက်ဆိုင်ရာ app ကို ဖွင့်၍မရပါ။');
+      showAlert('ဖွင့်၍မရပါ', 'သက်ဆိုင်ရာ app ကို ဖွင့်၍မရပါ။');
     }
   };
 
@@ -440,6 +443,7 @@ export default function SettingsScreen() {
         presentationStyle="fullScreen"
         onRequestClose={() => setIsFormulaBuilderVisible(false)}
       >
+        <AppFeedbackHost />
         {isFormulaBuilderVisible && (
           <FormulaBuilderScreen onClose={() => setIsFormulaBuilderVisible(false)} />
         )}
@@ -452,6 +456,7 @@ export default function SettingsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={() => setIsSignatoryModalVisible(false)}
       >
+        <AppFeedbackHost />
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>လက်မှတ်ထိုးမည့်သူများ စီစဉ်ရန်</Text>
@@ -528,6 +533,7 @@ export default function SettingsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={closeAllowanceModal}
       >
+        <AppFeedbackHost />
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>ထောက်ပံ့ကြေးနှုန်းထားများ</Text>
@@ -620,6 +626,7 @@ export default function SettingsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={closeLifeRiskModal}
       >
+        <AppFeedbackHost />
         <SafeAreaView style={styles.modalSafe}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>သက်စွန့်စရိတ် နှုန်းထားများ</Text>

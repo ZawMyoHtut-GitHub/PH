@@ -10,13 +10,13 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Alert,
   Switch,
   Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { AppFeedbackHost, useAppFeedback } from '@/components/AppFeedback';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { calculateArrears, evaluateBreakdown } from '@/utils/calculationEngine';
 import type { CalculationResult, PenRateChange, BreakdownItem, MiscItem } from '@/utils/calculationEngine';
@@ -30,6 +30,7 @@ import {
 } from '@/utils/calculationRecords';
 
 export default function CalculatorScreen() {
+  const { showAlert, showToast } = useAppFeedback();
   const [startDate, setStartDate] = useState('ရက်အစ');
   const [endDate, setEndDate] = useState('ရက်အဆုံး');
   const [penRate, setPenRate] = useState('');
@@ -104,7 +105,7 @@ export default function CalculatorScreen() {
   const addBreakdownItem = () => {
     const amt = Number(breakdownAmount.replace(/,/g, '').trim());
     if (!breakdownLabel.trim() || !Number.isFinite(amt) || amt < 0) {
-      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'အမျိုးအမည်နှင့် ငွေပမာဏကို မှန်ကန်စွာထည့်ပါ။');
+      showAlert('အချက်အလက် စစ်ဆေးပါ', 'အမျိုးအမည်နှင့် ငွေပမာဏကို မှန်ကန်စွာထည့်ပါ။');
       return;
     }
     const newItem: BreakdownItem = {
@@ -149,7 +150,7 @@ export default function CalculatorScreen() {
   const buildMiscDraftItem = (): MiscItem | null => {
     const amt = Number(miscAmount.replace(/,/g, '').trim());
     if (!miscLabel.trim() || !Number.isFinite(amt) || amt < 0) {
-      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'အမျိုးအမည်နှင့် ငွေပမာဏကို မှန်ကန်စွာထည့်ပါ။');
+      showAlert('အချက်အလက် စစ်ဆေးပါ', 'အမျိုးအမည်နှင့် ငွေပမာဏကို မှန်ကန်စွာထည့်ပါ။');
       return null;
     }
     return {
@@ -233,7 +234,7 @@ export default function CalculatorScreen() {
 
   const runPdfAction = async (mode: 'share' | 'print') => {
     if (!result) {
-      Alert.alert('သတိပေးချက်', 'ကျေးဇူးပြု၍ ဦးစွာ တွက်ချက်ပါ။');
+      showAlert('သတိပေးချက်', 'ကျေးဇူးပြု၍ ဦးစွာ တွက်ချက်ပါ။');
       return;
     }
     if (pdfActionLock.current) return;
@@ -252,7 +253,7 @@ export default function CalculatorScreen() {
       );
     } catch (e: any) {
       const action = mode === 'share' ? 'PDF မျှဝေရာတွင်' : 'ပုံနှိပ်ရာတွင်';
-      Alert.alert('မှားယွင်းမှု', `${action} အမှားရှိပါသည်: ${e.message}`);
+      showAlert('မှားယွင်းမှု', `${action} အမှားရှိပါသည်: ${e.message}`);
     } finally {
       clearTimeout(safetyTimer);
       pdfActionLock.current = false;
@@ -298,20 +299,20 @@ export default function CalculatorScreen() {
       if (editingRecordId) {
         const updated = await updateCalculationRecord(editingRecordId, recordData);
         if (!updated) {
-          Alert.alert('အမှား', 'ပြင်ဆင်နေသော မှတ်တမ်းကို မတွေ့တော့ပါ။');
+          showAlert('အမှား', 'ပြင်ဆင်နေသော မှတ်တမ်းကို မတွေ့တော့ပါ။');
           return;
         }
         setEditingRecordId(null);
         setEditingRecordName('');
-        Alert.alert('မှတ်တမ်း ပြင်ဆင်ပြီးပါပြီ', 'မှတ်တမ်းအဟောင်းကိုပဲ update လုပ်ထားပါသည်။', [
+        showAlert('မှတ်တမ်း ပြင်ဆင်ပြီးပါပြီ', 'မှတ်တမ်းအဟောင်းကိုပဲ update လုပ်ထားပါသည်။', [
           { text: 'စာရင်းများသို့', onPress: () => router.navigate('/scan') },
         ]);
       } else {
         await saveCalculationRecord(recordData);
-        Alert.alert('မှတ်တမ်းသိမ်းပြီးပါပြီ', 'မှတ်တမ်း tab မှာ ရွေးပြီး PDF သို့မဟုတ် Print ထုတ်နိုင်ပါပြီ။');
+        showToast('မှတ်တမ်းသိမ်းပြီးပါပြီ');
       }
     } catch (e: unknown) {
-      Alert.alert(
+      showAlert(
         'အမှား',
         e instanceof Error ? e.message : 'တွက်ချက်မှုမှတ်တမ်းကို သိမ်း၍မရပါ။',
       );
@@ -327,7 +328,7 @@ export default function CalculatorScreen() {
 
   const openPenRateForm = () => {
     if (startDate === 'ရက်အစ' || endDate === 'ရက်အဆုံး') {
-      Alert.alert('ရက်စွဲရွေးပါ', 'ယခင်လစာမထည့်မီ တွက်မည့်ကာလအစနှင့် အဆုံးရက်ကို ရွေးပါ။');
+      showAlert('ရက်စွဲရွေးပါ', 'ယခင်လစာမထည့်မီ တွက်မည့်ကာလအစနှင့် အဆုံးရက်ကို ရွေးပါ။');
       return;
     }
 
@@ -378,7 +379,7 @@ export default function CalculatorScreen() {
     const cleanedRate = newPreviousSalaryRate.replace(/,/g, '').trim();
     const monthlyRate = Number(cleanedRate);
     if (!cleanedRate || !Number.isFinite(monthlyRate) || monthlyRate < 0) {
-      Alert.alert('အချက်အလက် စစ်ဆေးပါ', 'ယခင်လစာနှုန်းကို မှန်ကန်စွာထည့်ပါ။');
+      showAlert('အချက်အလက် စစ်ဆေးပါ', 'ယခင်လစာနှုန်းကို မှန်ကန်စွာထည့်ပါ။');
       return;
     }
 
@@ -392,7 +393,7 @@ export default function CalculatorScreen() {
     const periodEnd = parseDateToObj(endDate).getTime();
 
     if (endDateValue < periodStart || endDateValue > periodEnd) {
-      Alert.alert('ရက်စွဲ စစ်ဆေးပါ', 'ယခင်လစာ၏ အဆုံးရက်ကို တွက်မည့်ကာလအတွင်း ရွေးပါ။');
+      showAlert('ရက်စွဲ စစ်ဆေးပါ', 'ယခင်လစာ၏ အဆုံးရက်ကို တွက်မည့်ကာလအတွင်း ရွေးပါ။');
       return;
     }
     if (
@@ -401,7 +402,7 @@ export default function CalculatorScreen() {
           salary.endDate === previousSalaryEndDate && salary.id !== editingPreviousSalaryId,
       )
     ) {
-      Alert.alert('ရက်စွဲ စစ်ဆေးပါ', 'ဤအဆုံးရက်တွင် ယခင်လစာတစ်ခု ထည့်ပြီးပါပြီ။');
+      showAlert('ရက်စွဲ စစ်ဆေးပါ', 'ဤအဆုံးရက်တွင် ယခင်လစာတစ်ခု ထည့်ပြီးပါပြီ။');
       return;
     }
 
@@ -467,7 +468,7 @@ export default function CalculatorScreen() {
         if (!isActive) return;
         const record = records.find((item) => item.id === recordId);
         if (!record) {
-          Alert.alert('အမှား', 'ပြင်ဆင်ရန် မှတ်တမ်းကို မတွေ့ပါ။');
+          showAlert('အမှား', 'ပြင်ဆင်ရန် မှတ်တမ်းကို မတွေ့ပါ။');
           return;
         }
         setStartDate(record.startDate);
@@ -490,7 +491,7 @@ export default function CalculatorScreen() {
         setEditingRecordName(record.rankAndName.trim());
       })
       .catch(() => {
-        if (isActive) Alert.alert('အမှား', 'မှတ်တမ်းကို ဖတ်၍မရပါ။');
+        if (isActive) showAlert('အမှား', 'မှတ်တမ်းကို ဖတ်၍မရပါ။');
       })
       .finally(() => {
         // Clear the param so returning to this tab does not reload the record.
@@ -645,6 +646,7 @@ export default function CalculatorScreen() {
               presentationStyle="fullScreen"
               onRequestClose={closePenRateForm}
             >
+        <AppFeedbackHost />
               <SafeAreaView style={styles.fullScreenModal} edges={['top', 'left', 'right', 'bottom']}>
                 <View style={styles.modalTopBar}>
                   <Text style={styles.modalTopTitle}>
@@ -887,6 +889,7 @@ export default function CalculatorScreen() {
                 presentationStyle="fullScreen"
                 onRequestClose={closeMiscForm}
               >
+        <AppFeedbackHost />
                 <SafeAreaView style={styles.fullScreenModal} edges={['top', 'left', 'right', 'bottom']}>
                   <View style={styles.modalTopBar}>
                     <Text style={styles.modalTopTitle}>အခြားသောပေးငွေ / ဆုငွေ</Text>
