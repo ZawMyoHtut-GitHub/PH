@@ -16,7 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { ALLOWANCE_RATES_STORAGE_KEY } from '@/utils/allowanceRates';
 import type { AllowanceRate } from '@/utils/allowanceRates';
 import {
@@ -61,6 +61,7 @@ async function loadRates(key: string): Promise<DatedRate[] | null> {
 }
 
 export default function PensionTypeScreen() {
+  const router = useRouter();
   const [methodId, setMethodId] = useState<PensionMethodId>('post-2014');
   const [typeId, setTypeId] = useState<PensionTypeId>('superannuation');
   const [lastPayInput, setLastPayInput] = useState('');
@@ -393,6 +394,23 @@ export default function PensionTypeScreen() {
               </Text>
             </View>
           )}
+
+          {/* Formula Builder entry */}
+          <TouchableOpacity
+            style={styles.formulaBuilderButton}
+            onPress={() => router.push('/formula')}
+            accessibilityRole="button"
+            accessibilityLabel="အတုံးတွက်နည်းများ ဖွင့်ရန်"
+          >
+            <Ionicons name="apps-outline" size={24} color="#FFFFFF" />
+            <View style={styles.formulaBuilderTextBox}>
+              <Text style={styles.formulaBuilderTitle}>အတုံးတွက်နည်းများ</Text>
+              <Text style={styles.formulaBuilderSubtitle}>
+                တွက်နည်းကို အတုံးလေးတွေ စီပြီး ကိုယ်တိုင် ဖန်တီးရန်
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -662,4 +680,19 @@ const styles = StyleSheet.create({
     color: '#455A64',
     textAlign: 'center',
   },
+
+  formulaBuilderButton: {
+    minHeight: 72,
+    borderRadius: 16,
+    backgroundColor: '#1565C0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    marginBottom: 16,
+  },
+  formulaBuilderTextBox: { flex: 1, minWidth: 0 },
+  formulaBuilderTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: 'bold' },
+  formulaBuilderSubtitle: { color: '#BBDEFB', fontSize: 14, marginTop: 3 },
 });
