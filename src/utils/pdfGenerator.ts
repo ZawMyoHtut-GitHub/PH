@@ -312,11 +312,28 @@ async function performPdfOperation(
     })
     .join('');
 
-  // Print/PDF only: embedded Z09-LatYaySat + blue. If the embedded
+  // Print/PDF only: default Pyidaungsu prints in black; the handwriting
+  // font (Z09-LatYaySat) prints in pure blue. Font and colors derive from
+  // the same toggle value so they can never mismatch. If the embedded
   // font data is missing/invalid, fall back to the previous font stack.
   const chosenPrintFont = useHandwritingFont
     ? { name: 'Z09-LatYaySat', base64: PRINT_FONT_BASE64 }
     : { name: 'Pyidaungsu', base64: PYIDAUNGSU_FONT_BASE64 };
+  const printColors = useHandwritingFont
+    ? {
+        text: '#0000FF',
+        rule: '#0000FF',
+        subtotalRule: '#6666FF',
+        badgeBackground: '#E6E6FF',
+        badgeText: '#0000FF',
+      }
+    : {
+        text: '#000000',
+        rule: '#000000',
+        subtotalRule: '#9E9E9E',
+        badgeBackground: '#EEEEEE',
+        badgeText: '#000000',
+      };
   const printFontFace =
     chosenPrintFont.base64 && chosenPrintFont.base64.length > 1000
       ? `@font-face { font-family: '${chosenPrintFont.name}'; src: url(data:font/ttf;base64,${chosenPrintFont.base64}) format('truetype'); font-weight: normal; font-style: normal; }`
@@ -333,7 +350,7 @@ async function performPdfOperation(
             font-family: '${chosenPrintFont.name}', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
             font-size: 13px;
             line-height: 1.5;
-            color: #1565C0;
+            color: ${printColors.text};
             margin: 0;
             padding: 0;
           }
@@ -384,7 +401,7 @@ async function performPdfOperation(
             width: 100%;
             border-collapse: collapse;
             margin-top: 6px;
-            border-top: 1px solid #64B5F6;
+            border-top: 1px solid ${printColors.subtotalRule};
             font-weight: bold;
             padding-top: 4px;
             margin-left: 10px;
@@ -393,8 +410,8 @@ async function performPdfOperation(
             width: 100%;
             border-collapse: collapse;
             margin-top: 14px;
-            border-top: 2px solid #1565C0;
-            border-bottom: 2px solid #1565C0;
+            border-top: 2px solid ${printColors.rule};
+            border-bottom: 2px solid ${printColors.rule};
             font-weight: bold;
             font-size: 13px;
             padding: 6px 0;
@@ -430,8 +447,8 @@ async function performPdfOperation(
             background-color: currentColor;
           }
           .badge-success {
-            background-color: #E3F2FD;
-            color: #1565C0;
+            background-color: ${printColors.badgeBackground};
+            color: ${printColors.badgeText};
           }
         </style>
       </head>
