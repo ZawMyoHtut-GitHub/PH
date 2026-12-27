@@ -19,6 +19,11 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Icon src={<VectorIcon family={Ionicons} name="calculator-outline" />} />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="pension">
+        <NativeTabs.Trigger.Label>ပင်စင်တွက်ရန်</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={<VectorIcon family={Ionicons} name="wallet-outline" />} />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="scan">
         <NativeTabs.Trigger.Label>စာရင်းများ</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={<VectorIcon family={Ionicons} name="file-tray-full-outline" />} />

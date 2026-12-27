@@ -22,6 +22,11 @@ import {
   formatAllowanceEffectiveDate,
 } from '@/utils/allowanceRates';
 import type { AllowanceRate } from '@/utils/allowanceRates';
+import {
+  DEFAULT_LIFE_RISK_RATES,
+  LIFE_RISK_RATES_STORAGE_KEY,
+} from '@/utils/pensionType';
+import type { DatedRate } from '@/utils/pensionType';
 
 export interface Signatory {
   id: string;
@@ -47,6 +52,11 @@ export default function SettingsScreen() {
   const [showEffectiveDatePicker, setShowEffectiveDatePicker] = useState(false);
   const [allowanceAmountInput, setAllowanceAmountInput] = useState('');
   const [useHandwritingFont, setUseHandwritingFont] = useState(false);
+  const [isLifeRiskModalVisible, setIsLifeRiskModalVisible] = useState(false);
+  const [lifeRiskRates, setLifeRiskRates] = useState<DatedRate[]>([]);
+  const [lifeRiskEffectiveDate, setLifeRiskEffectiveDate] = useState(() => new Date());
+  const [showLifeRiskDatePicker, setShowLifeRiskDatePicker] = useState(false);
+  const [lifeRiskAmountInput, setLifeRiskAmountInput] = useState('');
 
   const loadSignatories = async () => {
     try {
@@ -77,10 +87,29 @@ export default function SettingsScreen() {
     }
   };
 
+  const loadLifeRiskRates = async () => {
+    try {
+      const stored = await AsyncStorage.getItem(LIFE_RISK_RATES_STORAGE_KEY);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          setLifeRiskRates(
+            (parsed as DatedRate[]).sort((left, right) =>
+              left.effectiveDate.localeCompare(right.effectiveDate),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load life-risk rates', e);
+    }
+  };
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadSignatories();
     loadAllowanceRates();
+    loadLifeRiskRates();
     AsyncStorage.getItem(HANDWRITING_FONT_KEY)
       .then((stored) => {
         if (stored !== null) setUseHandwritingFont(stored === 'true');
@@ -157,6 +186,60 @@ export default function SettingsScreen() {
       setAllowanceRates(updated);
     } catch {
       Alert.alert('အမှား', 'ထောက်ပံ့ကြေးနှုန်းထားကို ဖျက်၍မရပါ။');
+    }
+  };
+
+  const onLifeRiskEffectiveDateChange = (
+    event: DateTimePickerEvent,
+    selectedDate?: Date,
+  ) => {
+    setShowLifeRiskDatePicker(Platform.OS === 'ios');
+    if (selectedDate) setLifeRiskEffectiveDate(selectedDate);
+  };
+
+  const closeLifeRiskModal = () => {
+    setShowLifeRiskDatePicker(false);
+    setIsLifeRiskModalVisible(false);
+  };
+
+  // When nothing is stored yet the Excel defaults apply; editing starts
+  // from those defaults so the displayed list is what actually gets used.
+  const effectiveLifeRiskRates =
+    lifeRiskRates.length > 0 ? lifeRiskRates : DEFAULT_LIFE_RISK_RATES;
+
+  const addLifeRiskRate = async () => {
+    try {
+      const effectiveDateIso = getEffectiveDateIso(lifeRiskEffectiveDate);
+      if (!lifeRiskAmountInput.trim()) {
+        throw new Error('လစဉ်သက်စွန့်စရိတ်ငွေကို ထည့်ပါ။');
+      }
+      const monthlyRate = Number(lifeRiskAmountInput.replace(/,/g, '').trim());
+      if (!Number.isFinite(monthlyRate) || monthlyRate < 0) {
+        throw new Error('သက်စွန့်စရိတ်ငွေကို သုည သို့မဟုတ် အပေါင်းကိန်းဖြင့် ထည့်ပါ။');
+      }
+      if (effectiveLifeRiskRates.some((rate) => rate.effectiveDate === effectiveDateIso)) {
+        throw new Error('ဤရက်စွဲအတွက် သက်စွန့်စရိတ်နှုန်းထား ရှိပြီးပါပြီ။');
+      }
+      const updated = [...effectiveLifeRiskRates, {
+        id: Date.now().toString(),
+        effectiveDate: effectiveDateIso,
+        monthlyRate,
+      }].sort((left, right) => left.effectiveDate.localeCompare(right.effectiveDate));
+      await AsyncStorage.setItem(LIFE_RISK_RATES_STORAGE_KEY, JSON.stringify(updated));
+      setLifeRiskRates(updated);
+      setLifeRiskAmountInput('');
+    } catch (error) {
+      Alert.alert('အချက်အလက် စစ်ဆေးပါ', error instanceof Error ? error.message : 'သိမ်းဆည်း၍ မရပါ။');
+    }
+  };
+
+  const removeLifeRiskRate = async (id: string) => {
+    const updated = effectiveLifeRiskRates.filter((rate) => rate.id !== id);
+    try {
+      await AsyncStorage.setItem(LIFE_RISK_RATES_STORAGE_KEY, JSON.stringify(updated));
+      setLifeRiskRates(updated);
+    } catch {
+      Alert.alert('အမှား', 'သက်စွန့်စရိတ်နှုန်းထားကို ဖျက်၍မရပါ။');
     }
   };
 
@@ -242,6 +325,26 @@ export default function SettingsScreen() {
               <View>
                 <Text style={styles.menuButtonTitle}>ထောက်ပံ့ကြေးနှုန်းထား စီမံရန်</Text>
                 <Text style={styles.menuButtonSubtitle}>နှုန်းထားစာရင်း ({allowanceRates.length} ခု)</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#666666" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={() => setIsLifeRiskModalVisible(true)}
+            accessibilityRole="button"
+          >
+            <View style={styles.menuButtonLeft}>
+              <View style={styles.menuIconBox}>
+                <Ionicons name="shield-checkmark-outline" size={20} color="#1565C0" />
+              </View>
+              <View>
+                <Text style={styles.menuButtonTitle}>သက်စွန့်စရိတ် နှုန်းထားများ</Text>
+                <Text style={styles.menuButtonSubtitle}>
+                  နှုန်းထားစာရင်း ({effectiveLifeRiskRates.length} ခု)
+                  {lifeRiskRates.length === 0 ? ' · မူရင်းနှုန်းထားများ' : ''}
+                </Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#666666" />
@@ -467,6 +570,104 @@ export default function SettingsScreen() {
                       onPress={() => removeAllowanceRate(rate.id)}
                       accessibilityRole="button"
                       accessibilityLabel="ထောက်ပံ့ကြေးနှုန်းထား ဖျက်ရန်"
+                    >
+                      <Ionicons name="trash-outline" size={18} color="#D32F2F" />
+                    </TouchableOpacity>
+                  </View>
+                ))
+              )}
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      <Modal
+        visible={isLifeRiskModalVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={closeLifeRiskModal}
+      >
+        <SafeAreaView style={styles.modalSafe}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>သက်စွန့်စရိတ် နှုန်းထားများ</Text>
+            <TouchableOpacity onPress={closeLifeRiskModal}>
+              <Text style={styles.closeText}>ပြီးပြီ</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalScroll}>
+            <View style={styles.card}>
+              <Text style={styles.noticeText}>
+                စတင်ရက်မှစ၍ နောက်နှုန်းထားအသစ်မတိုင်မီအထိ အကျုံးဝင်ပါသည်။
+                ပင်စင်တွက်ရာတွင် တွက်ချက်မည့်ရက်စွဲအလိုက် နှုန်းထားကို ရွေးပါမည်။
+                {lifeRiskRates.length === 0
+                  ? ' လက်ရှိ မူရင်းနှုန်းထားများကို ပြထားပါသည်။'
+                  : ''}
+              </Text>
+              <View style={styles.rateInputGroup}>
+                <Text style={styles.label}>အကျုံးဝင်စတင်ရက်</Text>
+                <TouchableOpacity
+                  style={styles.datePickerButton}
+                  onPress={() => setShowLifeRiskDatePicker(true)}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="calendar-outline" size={18} color="#1565C0" style={{ marginRight: 8 }} />
+                  <Text style={styles.datePickerButtonText}>
+                    {formatAllowanceEffectiveDate(getEffectiveDateIso(lifeRiskEffectiveDate))}
+                  </Text>
+                </TouchableOpacity>
+                {showLifeRiskDatePicker && (
+                  <DateTimePicker
+                    value={lifeRiskEffectiveDate}
+                    mode="date"
+                    display="default"
+                    onChange={onLifeRiskEffectiveDateChange}
+                  />
+                )}
+              </View>
+              <View style={styles.rateInputGroup}>
+                <Text style={styles.label}>လစဉ်သက်စွန့်စရိတ်</Text>
+                <TextInput
+                  style={styles.addInput}
+                  value={lifeRiskAmountInput}
+                  onChangeText={setLifeRiskAmountInput}
+                  placeholder="50000"
+                  keyboardType="numeric"
+                />
+              </View>
+              <TouchableOpacity style={styles.rateAddButton} onPress={addLifeRiskRate}>
+                <Ionicons name="add" size={20} color="#FFFFFF" style={{ marginRight: 4 }} />
+                <Text style={styles.addButtonText}>နှုန်းထားထည့်မည်</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>
+                ထည့်သွင်းထားသောနှုန်းထားများ ({effectiveLifeRiskRates.length} ခု)
+              </Text>
+              {effectiveLifeRiskRates.length === 0 ? (
+                <Text style={styles.emptyText}>သက်စွန့်စရိတ်နှုန်းထား မထည့်ရသေးပါ။</Text>
+              ) : (
+                effectiveLifeRiskRates.map((rate, index) => (
+                  <View key={rate.id} style={styles.rateRecord}>
+                    <View style={styles.rateRecordInfo}>
+                      <Text style={styles.rateRecordDate}>
+                        {formatAllowanceEffectiveDate(rate.effectiveDate)} မှစ၍
+                      </Text>
+                      <Text style={styles.rateRecordAmount}>
+                        {rate.monthlyRate.toLocaleString('en-US')} / လ
+                      </Text>
+                      <Text style={styles.rateRecordRange}>
+                        {index < effectiveLifeRiskRates.length - 1
+                          ? `${formatAllowanceEffectiveDate(effectiveLifeRiskRates[index + 1].effectiveDate)} မတိုင်မီအထိ`
+                          : 'နောက်ထပ်နှုန်းထား မပြောင်းမချင်း'}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.actionIconButton, styles.deleteRateButton]}
+                      onPress={() => removeLifeRiskRate(rate.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel="သက်စွန့်စရိတ်နှုန်းထား ဖျက်ရန်"
                     >
                       <Ionicons name="trash-outline" size={18} color="#D32F2F" />
                     </TouchableOpacity>
