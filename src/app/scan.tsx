@@ -340,6 +340,7 @@ export default function RecordsScreen() {
                   <Text style={styles.detailSubtotalValue} numberOfLines={1}>{activeRecord.result.penSubtotal}</Text>
                 </View>
               </View>
+              {activeRecord.result.allowanceLines.length > 0 && Number(String(activeRecord.result.allowanceSubtotal).replace(/,/g, '')) !== 0 ? (
               <View style={styles.detailCard}>
                 <Text style={styles.detailSectionTitle}>၂။ ထောက်ပံ့ကြေး</Text>
                 {activeRecord.result.allowanceLines.map((line, index) => (
@@ -360,9 +361,10 @@ export default function RecordsScreen() {
                   <Text style={styles.detailSubtotalValue} numberOfLines={1}>{activeRecord.result.allowanceSubtotal}</Text>
                 </View>
               </View>
+              ) : null}
               {activeRecord.result.miscItems && activeRecord.result.miscItems.length > 0 ? (
                 <View style={styles.detailCard}>
-                  <Text style={styles.detailSectionTitle}>၃။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
+                  <Text style={styles.detailSectionTitle}>{activeRecord.result.allowanceLines.length > 0 && Number(String(activeRecord.result.allowanceSubtotal).replace(/,/g, '')) !== 0 ? '၃' : '၂'}။ ထပ်ဆောင်းချီးမြှင့်ငွေ / ဆုငွေ</Text>
                   {activeRecord.result.miscItems.map((item, index) => (
                     <View key={`misc-${index}`} style={styles.detailCalcRow}>
                       <View style={styles.detailCalcLeft}>
