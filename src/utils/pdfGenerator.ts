@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { CalculationResult, evaluateBreakdown } from './calculationEngine';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PRINT_FONT_BASE64 } from './printFont';
 
 const STORAGE_KEY = 'PENSION_HELPER_SIGNATORIES';
 let isPdfActionInProgress = false;
@@ -289,16 +290,24 @@ async function performPdfOperation(
     })
     .join('');
 
+  // Print/PDF only: embedded Z09-LatYaySat + ink blue. If the embedded
+  // font data is missing/invalid, fall back to the previous font stack.
+  const printFontFace =
+    PRINT_FONT_BASE64 && PRINT_FONT_BASE64.length > 1000
+      ? `@font-face { font-family: 'Z09-LatYaySat'; src: url(data:font/ttf;base64,${PRINT_FONT_BASE64}) format('truetype'); font-weight: normal; font-style: normal; }`
+      : '';
+
   const htmlContent = `
     <!DOCTYPE html>
     <html>
       <head>
         <meta charset="utf-8">
         <style>
+          ${printFontFace}
           body {
-            font-family: 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
+            font-family: 'Z09-LatYaySat', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
             font-size: 13px;
-            color: #000;
+            color: #14348F;
             margin: 0;
             padding: 0;
           }
@@ -342,7 +351,7 @@ async function performPdfOperation(
             width: 100%;
             border-collapse: collapse;
             margin-top: 6px;
-            border-top: 1px solid #000;
+            border-top: 1px solid #5B6FA6;
             font-weight: bold;
             padding-top: 4px;
             margin-left: 10px;
@@ -351,8 +360,8 @@ async function performPdfOperation(
             width: 100%;
             border-collapse: collapse;
             margin-top: 20px;
-            border-top: 2px solid #000;
-            border-bottom: 2px solid #000;
+            border-top: 2px solid #14348F;
+            border-bottom: 2px solid #14348F;
             font-weight: bold;
             font-size: 13px;
             padding: 8px 0;
@@ -388,8 +397,8 @@ async function performPdfOperation(
             background-color: currentColor;
           }
           .badge-success {
-            background-color: #dcfce7;
-            color: #166534;
+            background-color: #E3E9F7;
+            color: #14348F;
           }
         </style>
       </head>
