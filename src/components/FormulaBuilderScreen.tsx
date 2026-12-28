@@ -72,7 +72,7 @@ const OPERATOR_BLOCKS: { label: string; block: Block }[] = [
   { label: ')', block: { kind: 'closeParen' } },
 ];
 
-const STEP_LABELS = ['နာမည်', 'အတုံးစီ', 'စမ်းတွက်'];
+const STEP_LABELS = ['နာမည်', 'တွက်နည်း', 'စမ်းတွက်'];
 
 function parseNumberInput(text: string): number | null {
   const cleaned = text.replace(/,/g, '').trim();
@@ -225,7 +225,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
             <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={styles.headerTextBox}>
-            <Text style={styles.headerTitle}>အတုံးတွက်နည်းများ</Text>
+            <Text style={styles.headerTitle}>တွက်နည်းများ</Text>
           </View>
         </View>
         <View style={styles.container}>
@@ -695,7 +695,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                 style={[styles.blockChip, styles.blockVariable]}
                 onPress={() => insertBlock({ kind: 'variable', variableId: variable.id })}
                 accessibilityRole="button"
-                accessibilityLabel={`${variable.name} အတုံး ထည့်ရန်`}
+                accessibilityLabel={`${variable.name} ထည့်ရန်`}
               >
                 <Text style={styles.blockChipText}>{variable.name}</Text>
               </TouchableOpacity>
@@ -724,7 +724,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
               style={[styles.blockChip, styles.blockOperator, styles.operatorChip]}
               onPress={() => insertBlock(item.block)}
               accessibilityRole="button"
-              accessibilityLabel={`${item.label} အတုံး ထည့်ရန်`}
+              accessibilityLabel={`${item.label} ထည့်ရန်`}
             >
               <Text style={styles.operatorChipText}>{item.label}</Text>
             </TouchableOpacity>
@@ -757,7 +757,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
               setConstantText('');
             }}
             accessibilityRole="button"
-            accessibilityLabel="ကိန်းသေအတုံး ထည့်ရန်"
+            accessibilityLabel="ကိန်းသေထည့်ရန်"
           >
             <Text style={styles.smallButtonText}>ထည့်ရန်</Text>
           </TouchableOpacity>
@@ -772,7 +772,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
     return (
       <View>
         <Text style={styles.helperText}>
-          သိမ်းထားသော တွက်နည်းရလဒ်ကို အတုံးအဖြစ် ယူသုံးနိုင်ပါသည်။
+          သိမ်းထားသော တွက်နည်းရလဒ်ကို ယူသုံးနိုင်ပါသည်။
         </Text>
         <View style={[styles.chipWrap, styles.paletteSpaced]}>
           {refs.map((formula) => (
@@ -781,7 +781,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
               style={[styles.blockChip, styles.blockFormulaRef]}
               onPress={() => insertBlock({ kind: 'formulaRef', formulaId: formula.id })}
               accessibilityRole="button"
-              accessibilityLabel={`${groupPath(store, formula.groupId)} ${formula.name} အတုံး ထည့်ရန်`}
+              accessibilityLabel={`${groupPath(store, formula.groupId)} ${formula.name} ထည့်ရန်`}
             >
               <Text style={styles.blockChipText}>
                 [{groupPath(store, formula.groupId)} &gt; {formula.name}]
@@ -807,7 +807,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
           <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
         </TouchableOpacity>
         <View style={styles.headerTextBox}>
-          <Text style={styles.headerTitle}>အတုံးတွက်နည်းများ</Text>
+          <Text style={styles.headerTitle}>တွက်နည်းများ</Text>
           <Text style={styles.headerSubtitle}>တွက်နည်းကို ကိုယ်တိုင် ဖန်တီး၍ သုံးရန်</Text>
         </View>
       </View>
@@ -865,7 +865,22 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                 <View style={styles.sectionIconBox}>
                   <Ionicons name="git-branch-outline" size={20} color="#1565C0" />
                 </View>
-                <Text style={styles.sectionTitle}>အဖွဲ့များနှင့် တွက်နည်းများ</Text>
+                <Text style={[styles.sectionTitle, styles.sectionTitleFlex]}>
+                  အဖွဲ့များနှင့် တွက်နည်းများ
+                </Text>
+                <TouchableOpacity
+                  style={styles.collapseAllButton}
+                  onPress={() =>
+                    setExpanded(
+                      Object.fromEntries(store.groups.map((group) => [group.id, false])),
+                    )
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="အဖွဲ့အားလုံး ပြန်စုရန်"
+                >
+                  <Ionicons name="contract-outline" size={18} color="#1565C0" />
+                  <Text style={styles.collapseAllText}>အားလုံးစုရန်</Text>
+                </TouchableOpacity>
               </View>
               {childGroups(store, null).map((group) => renderGroup(group, 0))}
               {mode === 'create' && (
@@ -1081,23 +1096,11 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                     />
                     <Text style={[styles.label, styles.labelSpaced]}>ထားမည့် အဖွဲ့</Text>
                     <View style={styles.chipWrap}>
-                      {store.groups.map((group) => {
-                        const selected = editor.groupId === group.id;
-                        return (
-                          <TouchableOpacity
-                            key={group.id}
-                            style={[styles.chip, selected && styles.chipSelected]}
-                            onPress={() => setEditor({ ...editor, groupId: group.id })}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected }}
-                            accessibilityLabel={groupPath(store, group.id)}
-                          >
-                            <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                              {groupPath(store, group.id)}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
+                      <View style={[styles.chip, styles.chipSelected]}>
+                        <Text style={[styles.chipText, styles.chipTextSelected]}>
+                          {groupPath(store, editor.groupId)}
+                        </Text>
+                      </View>
                     </View>
                   </View>
                 )}
@@ -1108,14 +1111,14 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                       <View style={styles.sectionIconBox}>
                         <Ionicons name="apps-outline" size={20} color="#1565C0" />
                       </View>
-                      <Text style={styles.sectionTitle}>တွက်နည်း</Text>
+                      <Text style={styles.sectionTitle}>ပုံသေနည်း</Text>
                     </View>
 
                     {/* Sentence-style formula: small compact tokens, big tap area */}
                     <View style={styles.sentenceBox}>
                       {editor.blocks.length === 0 ? (
                         <Text style={styles.emptyText}>
-                          အောက်က + ခလုတ်နှိပ်ပြီး အတုံးလေးတွေ ထည့်ပါ။
+                          အောက်က + ခလုတ်နှိပ်ပြီး တွက်နည်းလေးတွေ ထည့်ပါ။
                         </Text>
                       ) : (
                         <View style={styles.sentenceWrap}>
@@ -1128,7 +1131,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                                 setInsertIndex(index + 1);
                               }}
                               accessibilityRole="button"
-                              accessibilityLabel={`အတုံး ${blockText(store, block)}`}
+                              accessibilityLabel={`${blockText(store, block)}`}
                             >
                               <Text style={styles.tokenText}>{blockText(store, block)}</Text>
                             </TouchableOpacity>
@@ -1137,7 +1140,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                       )}
                     </View>
                     <Text style={styles.helperText}>
-                      အတုံးကို နှိပ်ပြီး ရွေးပါ။ ထည့်မည့်နေရာ:{' '}
+                      တွက်နည်းကို နှိပ်ပြီး ရွေးပါ။ ထည့်မည့်နေရာ:{' '}
                       {insertIndex >= editor.blocks.length
                         ? 'အဆုံး'
                         : insertIndex === 0
@@ -1149,10 +1152,10 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                       style={styles.addBlockButton}
                       onPress={() => openSheet(insertIndex)}
                       accessibilityRole="button"
-                      accessibilityLabel="အတုံး ထည့်ရန်"
+                      accessibilityLabel="ထည့်ရန်"
                     >
                       <Ionicons name="add" size={24} color="#FFFFFF" />
-                      <Text style={styles.saveButtonText}>အတုံး ထည့်ရန်</Text>
+                      <Text style={styles.saveButtonText}>ထည့်ရန်</Text>
                     </TouchableOpacity>
 
                     {selectedBlock !== null && editor.blocks[selectedBlock] && (
@@ -1197,7 +1200,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                             style={styles.toolbarButton}
                             onPress={removeSelected}
                             accessibilityRole="button"
-                            accessibilityLabel="ရွေးထားသော အတုံး ဖျက်ရန်"
+                            accessibilityLabel="ရွေးထားတာ ဖျက်ရန်"
                           >
                             <Ionicons name="trash-outline" size={22} color="#C62828" />
                           </TouchableOpacity>
@@ -1208,7 +1211,7 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                     {/* Live preview, always visible while arranging */}
                     <View style={styles.previewBar}>
                       {editor.blocks.length === 0 ? (
-                        <Text style={styles.previewText}>အတုံး စထည့်ပါ။</Text>
+                        <Text style={styles.previewText}>စထည့်ပါ။</Text>
                       ) : editorError ? (
                         <Text style={styles.previewError}>{editorError}</Text>
                       ) : (
@@ -1315,12 +1318,12 @@ export default function FormulaBuilderScreen({ onClose }: { onClose: () => void 
                   style={styles.sheetScrim}
                   onPress={() => setSheetOpen(false)}
                   accessibilityRole="button"
-                  accessibilityLabel="အတုံးရွေးတာ ပိတ်ရန်"
+                  accessibilityLabel="ရွေးတာ ပိတ်ရန်"
                 />
                 <View style={styles.sheet}>
                   <View style={styles.sheetHandle} />
                   <View style={styles.sheetHeader}>
-                    <Text style={styles.sheetTitle}>အတုံး ရွေးပါ</Text>
+                    <Text style={styles.sheetTitle}>ရွေးပါ</Text>
                     <TouchableOpacity
                       style={styles.iconButton}
                       onPress={() => setSheetOpen(false)}
@@ -1474,6 +1477,24 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   sectionIconBox: { backgroundColor: '#E3F2FD', borderRadius: 8, padding: 7 },
   sectionTitle: { flex: 1, minWidth: 0, fontSize: 18, fontWeight: 'bold', color: '#1565C0' },
+  sectionTitleFlex: {
+    flex: 1,
+  },
+  collapseAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 48,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: '#1565C0',
+    borderRadius: 10,
+  },
+  collapseAllText: {
+    color: '#1565C0',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
   segmented: {
     flexDirection: 'row',
     backgroundColor: '#E3F2FD',
