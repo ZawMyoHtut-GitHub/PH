@@ -435,10 +435,14 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: '#FFFFFF',
+    textAlign: 'left',
+    alignSelf: 'flex-start',
     fontSize: 20,
     fontWeight: 'bold',
   },
   headerSubtitle: {
+    textAlign: 'left',
+    alignSelf: 'flex-start',
     color: '#BBDEFB',
     fontSize: 14,
     lineHeight: 20,
