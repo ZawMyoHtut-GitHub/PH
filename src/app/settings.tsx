@@ -358,16 +358,16 @@ export default function SettingsScreen() {
             style={styles.menuButton}
             onPress={() => setIsFormulaBuilderVisible(true)}
             accessibilityRole="button"
-            accessibilityLabel="အတုံးတွက်နည်းများ ဖွင့်ရန်"
+            accessibilityLabel="တွက်နည်းများ ဖွင့်ရန်"
           >
             <View style={[styles.menuButtonLeft, styles.switchRowText]}>
               <View style={styles.menuIconBox}>
                 <Ionicons name="apps-outline" size={20} color="#1565C0" />
               </View>
               <View style={styles.switchRowText}>
-                <Text style={styles.menuButtonTitle}>အတုံးတွက်နည်းများ</Text>
+                <Text style={styles.menuButtonTitle}>တွက်နည်းများ</Text>
                 <Text style={styles.menuButtonSubtitle}>
-                  တွက်နည်းကို အတုံးလေးတွေ စီပြီး ဖန်တီးရန် / သုံးရန်
+                  တွက်နည်းများကို ဖန်တီးရန် / သုံးရန်
                 </Text>
               </View>
             </View>
