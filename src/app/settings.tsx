@@ -367,7 +367,7 @@ export default function SettingsScreen() {
               <View style={styles.switchRowText}>
                 <Text style={styles.menuButtonTitle}>တွက်နည်းများ</Text>
                 <Text style={styles.menuButtonSubtitle}>
-                  တွက်နည်းများကို ဖန်တီးရန် / သုံးရန်
+                  တွက်နည်းများ ဖန်တီးရန် / ပြင်ရန် / စမ်းရန်
                 </Text>
               </View>
             </View>
