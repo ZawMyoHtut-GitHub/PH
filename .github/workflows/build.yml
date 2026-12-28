@@ -1,0 +1,94 @@
+name: Build Pension Helper
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "ထုတ်မည့်ပုံစံ (aab = Play Store, apk = စမ်းရန်)"
+        required: true
+        default: "aab"
+        type: choice
+        options:
+          - aab
+          - apk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code ယူရန်
+        uses: actions/checkout@v4
+
+      - name: Node ပြင်ဆင်ရန်
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Java ပြင်ဆင်ရန်
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Package များ သွင်းရန်
+        run: npm ci
+
+      - name: VersionCode အလိုအလျောက် တိုးရန်
+        run: |
+          node -e "
+            const fs = require('fs');
+            const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            app.expo.android.versionCode = 100 + Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
+            console.log('versionCode =', app.expo.android.versionCode);
+          "
+
+      - name: Android project ထုတ်ရန်
+        run: npx expo prebuild -p android --no-install
+
+      - name: Keystore ပြန်ထုတ်ရန်
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/pension-helper.keystore
+
+      - name: လက်မှတ်ထိုးရန် ပြင်ဆင်ရန်
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = 'android/app/build.gradle';
+            let gradle = fs.readFileSync(path, 'utf8');
+            const release = \`
+                release {
+                    storeFile file('pension-helper.keystore')
+                    storePassword '\${process.env.KEYSTORE_PASSWORD}'
+                    keyAlias '\${process.env.KEY_ALIAS}'
+                    keyPassword '\${process.env.KEY_PASSWORD}'
+                }\`;
+            gradle = gradle.replace(/signingConfigs\s*\{/, 'signingConfigs {' + release);
+            gradle = gradle.replace(
+              /buildTypes\s*\{([\s\S]*?)release\s*\{([\s\S]*?)\}/,
+              (m, a, b) => 'buildTypes {' + a + 'release {' + b.replace(/signingConfig signingConfigs\.\w+/, 'signingConfig signingConfigs.release') + '}'
+            );
+            fs.writeFileSync(path, gradle);
+            console.log('signing config ထည့်ပြီးပါပြီ');
+          "
+
+      - name: AAB ထုတ်ရန်
+        if: inputs.build_type == 'aab'
+        run: cd android && ./gradlew bundleRelease
+
+      - name: APK ထုတ်ရန်
+        if: inputs.build_type == 'apk'
+        run: cd android && ./gradlew assembleRelease
+
+      - name: ဖိုင် တင်ပေးရန်
+        uses: actions/upload-artifact@v4
+        with:
+          name: pension-helper-${{ inputs.build_type }}
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
