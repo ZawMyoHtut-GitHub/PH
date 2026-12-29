@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import * as ExpoInAppUpdates from 'expo-in-app-updates';
 
 /**
  * Play Store in-app update check (same approach as the TWL app).
@@ -20,9 +19,29 @@ export type UpdateCheckResult =
   | { status: 'up-to-date' }
   | { status: 'unavailable' };
 
+type ExpoInAppUpdatesModule = typeof import('expo-in-app-updates');
+
+/**
+ * Loads the native module lazily, inside try/catch. A top-level import
+ * throws "Cannot find native module 'ExpoInAppUpdates'" where the
+ * native code is absent (Expo Go / dev client without the module),
+ * crashing the whole app on startup. Importing this file must never
+ * throw; a missing native module simply means "unavailable".
+ */
+async function loadExpoInAppUpdates(): Promise<ExpoInAppUpdatesModule | null> {
+  try {
+    return await import('expo-in-app-updates');
+  } catch (error) {
+    console.warn('[updates] native module unavailable', error);
+    return null;
+  }
+}
+
 export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
   if (__DEV__ || Platform.OS === 'web') return { status: 'unavailable' };
   try {
+    const ExpoInAppUpdates = await loadExpoInAppUpdates();
+    if (!ExpoInAppUpdates) return { status: 'unavailable' };
     const result = await ExpoInAppUpdates.checkForUpdate();
     if (result.updateAvailable) {
       return {
@@ -43,6 +62,8 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
 export async function startAppUpdate(): Promise<boolean> {
   if (__DEV__ || Platform.OS === 'web') return false;
   try {
+    const ExpoInAppUpdates = await loadExpoInAppUpdates();
+    if (!ExpoInAppUpdates) return false;
     return await ExpoInAppUpdates.startUpdate();
   } catch (error) {
     console.warn('[updates] start failed', error);
