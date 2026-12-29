@@ -459,7 +459,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}><Ionicons name="information-circle-outline" size={18} color="#1B5E20" /> အကြောင်းအရာ</Text>
           <Text style={styles.aboutText}>ပင်စင်အထောက်အကူ (Pension Helper)</Text>
-          <Text style={styles.aboutVersion}>ဗားရှင်း 1.2.2 (Offline Mode)</Text>
+          <Text style={styles.aboutVersion}>ဗားရှင်း 1.2.3 (Offline Mode)</Text>
           <Text style={styles.aboutDesc}>
             ပင်စင်နှင့်ပတ်သက်သော တွက်ချက်မှုပိုင်းဆိုင်ရာများအား တိကျမြန်ဆန်စွာ တွက်ချက်ပေးရန် ရည်ရွယ်ပြီးရေးဆွဲထားသော အပလီကေးရှင်း ဖြစ်ပါသည်။ ယခုအသုံးပြုနေသော အချက်အလက်များအား မည်သည့်ဆာဗာကိုမှပေးပို့သုံးဆွဲထားခြင်းမရှိပါ offline သက်သက်သာဖြစ်ပါသည်။
           </Text>
