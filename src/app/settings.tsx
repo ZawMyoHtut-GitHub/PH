@@ -28,6 +28,7 @@ import {
 } from '@/utils/pensionType';
 import type { DatedRate } from '@/utils/pensionType';
 import FormulaBuilderScreen from '@/components/FormulaBuilderScreen';
+import { checkForAppUpdate, startAppUpdate } from '@/utils/appUpdate';
 
 export interface Signatory {
   id: string;
@@ -267,6 +268,43 @@ export default function SettingsScreen() {
     saveSignatories(updated);
   };
 
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+
+  const handleCheckForUpdates = async () => {
+    if (isCheckingUpdate) return;
+    setIsCheckingUpdate(true);
+    try {
+      const result = await checkForAppUpdate();
+      if (result.status === 'available') {
+        showAlert(
+          'Update ရှိပါသည်',
+          'ဗားရှင်းအသစ် ရရှိနိုင်ပါပြီ။ နောက်ဆုံးပြင်ဆင်ချက်များ ရရန် အခု update လုပ်ပါ။',
+          [
+            { text: 'နောက်မှ', style: 'cancel' },
+            {
+              text: 'Update လုပ်မည်',
+              onPress: async () => {
+                const started = await startAppUpdate();
+                if (!started) {
+                  showToast('Play Store ကနေ update လုပ်ပေးပါ', 'info');
+                }
+              },
+            },
+          ],
+        );
+      } else if (result.status === 'up-to-date') {
+        showAlert('Update စစ်ပြီးပါပြီ', 'နောက်ဆုံးဗားရှင်း သုံးနေပါသည်။');
+      } else {
+        showAlert(
+          'စစ်၍မရပါ',
+          'Update စစ်၍မရပါ။ Play Store ကနေ သွင်းထားသော app တွင်သာ စစ်နိုင်ပါသည်။',
+        );
+      }
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
   const openContact = async (url: string) => {
     try {
       await Linking.openURL(url);
@@ -392,13 +430,36 @@ export default function SettingsScreen() {
               accessibilityLabel="လက်ရေးဖောင့် သုံးမည်"
             />
           </View>
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={handleCheckForUpdates}
+            accessibilityRole="button"
+            accessibilityLabel="Update စစ်ရန်"
+            accessibilityState={{ disabled: isCheckingUpdate }}
+            disabled={isCheckingUpdate}
+          >
+            <View style={[styles.menuButtonLeft, styles.switchRowText]}>
+              <View style={styles.menuIconBox}>
+                <Ionicons name="cloud-download-outline" size={20} color="#1565C0" />
+              </View>
+              <View style={styles.switchRowText}>
+                <Text style={styles.menuButtonTitle}>Update စစ်ရန်</Text>
+                <Text style={styles.menuButtonSubtitle}>
+                  {isCheckingUpdate
+                    ? 'စစ်နေပါသည်…'
+                    : 'Play Store မှာ ဗားရှင်းအသစ် ရှိမရှိ စစ်ရန်'}
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#666666" />
+          </TouchableOpacity>
         </View>
 
         {/* About App Card */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}><Ionicons name="information-circle-outline" size={18} color="#1B5E20" /> အကြောင်းအရာ</Text>
           <Text style={styles.aboutText}>ပင်စင်အထောက်အကူ (Pension Helper)</Text>
-          <Text style={styles.aboutVersion}>ဗားရှင်း 1.0.0 (Offline Mode)</Text>
+          <Text style={styles.aboutVersion}>ဗားရှင်း 1.2.0 (Offline Mode)</Text>
           <Text style={styles.aboutDesc}>
             ပင်စင်နှင့်ပတ်သက်သော တွက်ချက်မှုပိုင်းဆိုင်ရာများအား တိကျမြန်ဆန်စွာ တွက်ချက်ပေးရန် ရည်ရွယ်ပြီးရေးဆွဲထားသော အပလီကေးရှင်း ဖြစ်ပါသည်။ ယခုအသုံးပြုနေသော အချက်အလက်များအား မည်သည့်ဆာဗာကိုမှပေးပို့သုံးဆွဲထားခြင်းမရှိပါ offline သက်သက်သာဖြစ်ပါသည်။
           </Text>
