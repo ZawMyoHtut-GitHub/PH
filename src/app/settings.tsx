@@ -29,6 +29,11 @@ import {
 import type { DatedRate } from '@/utils/pensionType';
 import FormulaBuilderScreen from '@/components/FormulaBuilderScreen';
 import { checkForAppUpdate, startAppUpdate } from '@/utils/appUpdate';
+import {
+  applyFormulaBackup,
+  exportFormulaBackup,
+  pickFormulaBackup,
+} from '@/utils/formulaBackup';
 
 export interface Signatory {
   id: string;
@@ -305,6 +310,61 @@ export default function SettingsScreen() {
     }
   };
 
+
+  const [isFormulaBackupBusy, setIsFormulaBackupBusy] = useState(false);
+
+  const handleExportFormulas = async () => {
+    if (isFormulaBackupBusy) return;
+    setIsFormulaBackupBusy(true);
+    try {
+      await exportFormulaBackup();
+    } catch (error) {
+      showAlert(
+        'ထုတ်၍မရပါ',
+        error instanceof Error ? error.message : 'တွက်နည်း backup ဖိုင် ထုတ်၍မရပါ။',
+      );
+    } finally {
+      setIsFormulaBackupBusy(false);
+    }
+  };
+
+  const handleImportFormulas = async () => {
+    if (isFormulaBackupBusy) return;
+    setIsFormulaBackupBusy(true);
+    try {
+      const result = await pickFormulaBackup();
+      if (result.status === 'cancelled') return;
+      if (result.status === 'error') {
+        showAlert('ပြန်သွင်း၍မရပါ', result.message);
+        return;
+      }
+      const { store } = result;
+      showAlert(
+        'တွက်နည်းများ ပြန်သွင်းရန်',
+        `အုပ်စု ${store.groups.length} ခု၊ တွက်နည်း ${store.formulas.length} ခု၊ မသိကိန်း ${store.variables.length} ခု ပါဝင်ပါသည်။\n\nအခု app ထဲမှာရှိတဲ့ တွက်နည်းတွေအကုန် ဒီဖိုင်ထဲကဟာတွေနဲ့ အစားထိုးသွားမယ်။ ဆက်လုပ်မလား။`,
+        [
+          { text: 'မလုပ်တော့ပါ', style: 'cancel' },
+          {
+            text: 'အစားထိုးမည်',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await applyFormulaBackup(store);
+                showToast('တွက်နည်းများ ပြန်သွင်းပြီးပါပြီ', 'success');
+              } catch {
+                showAlert('ပြန်သွင်း၍မရပါ', 'တွက်နည်းများ သိမ်း၍မရပါ။');
+              }
+            },
+          },
+        ],
+      );
+    } catch {
+      showAlert('ပြန်သွင်း၍မရပါ', 'ဖိုင်ကို ဖတ်မရပါ။');
+    } finally {
+      setIsFormulaBackupBusy(false);
+    }
+  };
+
   const openContact = async (url: string) => {
     try {
       await Linking.openURL(url);
@@ -412,6 +472,50 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={20} color="#666666" />
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={handleExportFormulas}
+            accessibilityRole="button"
+            accessibilityLabel="တွက်နည်းများ ထုတ်သိမ်းရန်"
+            accessibilityState={{ disabled: isFormulaBackupBusy }}
+            disabled={isFormulaBackupBusy}
+          >
+            <View style={[styles.menuButtonLeft, styles.switchRowText]}>
+              <View style={styles.menuIconBox}>
+                <Ionicons name="share-outline" size={20} color="#1565C0" />
+              </View>
+              <View style={styles.switchRowText}>
+                <Text style={styles.menuButtonTitle}>တွက်နည်း Backup ထုတ်သိမ်းရန်</Text>
+                <Text style={styles.menuButtonSubtitle}>
+                  တွက်နည်းများကို ဖိုင်အဖြစ် ထုတ်ပြီး သိမ်းထားရန်
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#666666" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={handleImportFormulas}
+            accessibilityRole="button"
+            accessibilityLabel="တွက်နည်းများ ပြန်သွင်းရန်"
+            accessibilityState={{ disabled: isFormulaBackupBusy }}
+            disabled={isFormulaBackupBusy}
+          >
+            <View style={[styles.menuButtonLeft, styles.switchRowText]}>
+              <View style={styles.menuIconBox}>
+                <Ionicons name="download-outline" size={20} color="#1565C0" />
+              </View>
+              <View style={styles.switchRowText}>
+                <Text style={styles.menuButtonTitle}>တွက်နည်း Backup ပြန်သွင်းရန်</Text>
+                <Text style={styles.menuButtonSubtitle}>
+                  သိမ်းထားတဲ့ backup ဖိုင်ကနေ ပြန်သွင်းရန်
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#666666" />
+          </TouchableOpacity>
+
           <View style={styles.menuButton}>
             <View style={[styles.menuButtonLeft, styles.switchRowText]}>
               <View style={styles.menuIconBox}>
@@ -459,7 +563,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}><Ionicons name="information-circle-outline" size={18} color="#1B5E20" /> အကြောင်းအရာ</Text>
           <Text style={styles.aboutText}>ပင်စင်အထောက်အကူ (Pension Helper)</Text>
-          <Text style={styles.aboutVersion}>ဗားရှင်း 1.2.3 (Offline Mode)</Text>
+          <Text style={styles.aboutVersion}>ဗားရှင်း 1.3.0 (Offline Mode)</Text>
           <Text style={styles.aboutDesc}>
             ပင်စင်နှင့်ပတ်သက်သော တွက်ချက်မှုပိုင်းဆိုင်ရာများအား တိကျမြန်ဆန်စွာ တွက်ချက်ပေးရန် ရည်ရွယ်ပြီးရေးဆွဲထားသော အပလီကေးရှင်း ဖြစ်ပါသည်။ ယခုအသုံးပြုနေသော အချက်အလက်များအား မည်သည့်ဆာဗာကိုမှပေးပို့သုံးဆွဲထားခြင်းမရှိပါ offline သက်သက်သာဖြစ်ပါသည်။
           </Text>
