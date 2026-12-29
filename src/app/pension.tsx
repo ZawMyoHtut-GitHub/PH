@@ -1,7 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,16 +22,33 @@ import {
   formulaText,
   formatFormulaMoney,
   FormulaError,
+  groupById,
   groupFormulas,
   groupPath,
   requiredVariablesForFormula,
   requiredVariablesForGroup,
   subtreeFormulas,
 } from '@/utils/formulaBuilder';
-import type { FormulaDef, FormulaStore, GroupDef } from '@/utils/formulaBuilder';
+import type { FormulaDef, FormulaStore } from '@/utils/formulaBuilder';
 import { loadFormulaStore } from '@/utils/formulaStorage';
 
-type Selection = { kind: 'group' | 'formula'; id: string } | null;
+/**
+ * One cascading-dropdown choice. 'group' drills one level deeper;
+ * 'all' calculates every formula under that group; 'formula' calculates
+ * a single formula. The calculable selection is the last choice when it
+ * is 'all' or 'formula'.
+ */
+type Choice =
+  | { kind: 'group'; id: string }
+  | { kind: 'all'; id: string }
+  | { kind: 'formula'; id: string };
+
+interface DropdownOption {
+  choice: Choice;
+  label: string;
+  sub?: string;
+  icon: 'folder-open-outline' | 'calculator-outline' | 'list-outline';
+}
 
 interface ResultLine {
   key: string;
@@ -51,19 +70,77 @@ function parseNumberInput(text: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+function sameChoice(a: Choice | undefined, b: Choice): boolean {
+  return !!a && a.kind === b.kind && a.id === b.id;
+}
+
+/**
+ * Options for the dropdown under `parentGroupId` (null = top level).
+ * Subgroups drill deeper; when the parent group directly contains
+ * formulas, "အားလုံး တွက်ရန်" and each single formula are choices too.
+ */
+function optionsForLevel(store: FormulaStore, parentGroupId: string | null): DropdownOption[] {
+  const options: DropdownOption[] = [];
+  if (parentGroupId) {
+    const direct = groupFormulas(store, parentGroupId);
+    if (direct.length > 0) {
+      options.push({
+        choice: { kind: 'all', id: parentGroupId },
+        label: 'အားလုံး တွက်ရန်',
+        sub: `တွက်နည်း ${subtreeFormulas(store, parentGroupId).length} ခု`,
+        icon: 'list-outline',
+      });
+      for (const formula of direct) {
+        options.push({
+          choice: { kind: 'formula', id: formula.id },
+          label: formula.name,
+          sub: formulaText(store, formula.blocks),
+          icon: 'calculator-outline',
+        });
+      }
+    }
+  }
+  for (const group of childGroups(store, parentGroupId)) {
+    const count = subtreeFormulas(store, group.id).length;
+    options.push({
+      choice: { kind: 'group', id: group.id },
+      label: group.name,
+      sub: count > 0 ? `တွက်နည်း ${count} ခု` : 'တွက်နည်း မရှိသေးပါ',
+      icon: 'folder-open-outline',
+    });
+  }
+  return options;
+}
+
+/** Drop choices that no longer form a valid chain in the reloaded store. */
+function validChoiceChain(store: FormulaStore, choices: Choice[]): Choice[] {
+  const valid: Choice[] = [];
+  let parentGroupId: string | null = null;
+  for (const choice of choices) {
+    const options = optionsForLevel(store, parentGroupId);
+    if (!options.some((option) => sameChoice(option.choice, choice))) break;
+    valid.push(choice);
+    if (choice.kind !== 'group') break;
+    parentGroupId = choice.id;
+  }
+  return valid;
+}
+
 /**
  * ပင်စင်တွက်ရန် — calculation page for saved formulas.
- * Part 1 (top): choose by group dropdown. Part 2 (below): required inputs
- * for the selection and live results. Creating/editing/testing formulas
- * stays in Settings; this screen only calculates. All evaluation logic
- * lives in src/utils/formulaBuilder.ts — nothing is duplicated here.
+ * Part 1 (top): cascading dropdowns — choose a group, then the next
+ * dropdown appears below, level by level, until a calculable choice
+ * (whole group or single formula) is made. Part 2 (below): required
+ * inputs for the selection and live results. Creating/editing/testing
+ * formulas stays in Settings; this screen only calculates. All
+ * evaluation logic lives in src/utils/formulaBuilder.ts.
  */
 export default function PensionCalculatorScreen() {
   const [store, setStore] = useState<FormulaStore | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [selection, setSelection] = useState<Selection>(null);
+  const [choices, setChoices] = useState<Choice[]>([]);
   const [inputTexts, setInputTexts] = useState<Record<string, string>>({});
+  const [openLevel, setOpenLevel] = useState<number | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -73,14 +150,7 @@ export default function PensionCalculatorScreen() {
         if (!active) return;
         setStore(loaded.store);
         setNotice(loaded.notice);
-        setSelection((prev) => {
-          if (!prev) return prev;
-          const exists =
-            prev.kind === 'group'
-              ? loaded.store.groups.some((group) => group.id === prev.id)
-              : loaded.store.formulas.some((formula) => formula.id === prev.id);
-          return exists ? prev : null;
-        });
+        setChoices((prev) => validChoiceChain(loaded.store, prev));
       })();
       return () => {
         active = false;
@@ -88,13 +158,53 @@ export default function PensionCalculatorScreen() {
     }, []),
   );
 
-  const isExpanded = (groupId: string) => expanded[groupId] ?? true;
-  const toggleExpanded = (groupId: string) =>
-    setExpanded((prev) => ({ ...prev, [groupId]: !(prev[groupId] ?? true) }));
+  // Dropdown levels: level 0 is top-level groups; each 'group' choice
+  // opens one more level beneath it (when that group has anything in it).
+  const levels = useMemo(() => {
+    if (!store) return [];
+    const result: { parentGroupId: string | null; options: DropdownOption[] }[] = [];
+    let parentGroupId: string | null = null;
+    for (let level = 0; ; level += 1) {
+      const options = optionsForLevel(store, parentGroupId);
+      if (options.length === 0) break;
+      result.push({ parentGroupId, options });
+      const choice = choices[level];
+      if (!choice || choice.kind !== 'group') break;
+      parentGroupId = choice.id;
+    }
+    return result;
+  }, [store, choices]);
+
+  const lastChoice = choices[choices.length - 1];
+  const selection: Choice | null =
+    lastChoice && lastChoice.kind !== 'group' ? lastChoice : null;
+  const deepestGroup =
+    lastChoice?.kind === 'group' && store ? groupById(store, lastChoice.id) : undefined;
+  const deepestGroupEmpty =
+    !!store &&
+    !!deepestGroup &&
+    optionsForLevel(store, deepestGroup.id).length === 0;
+
+  const chooseAtLevel = (level: number, choice: Choice) => {
+    // Changing an upper dropdown resets every lower selection; results
+    // derive from the selection, so no stale result can remain.
+    setChoices((prev) => [...prev.slice(0, level), choice]);
+    setOpenLevel(null);
+  };
+
+  const choiceLabel = (choice: Choice): string => {
+    if (!store) return '';
+    if (choice.kind === 'group') return groupById(store, choice.id)?.name ?? '';
+    if (choice.kind === 'all') return 'အားလုံး တွက်ရန်';
+    return formulaById(store, choice.id)?.name ?? '';
+  };
+
+  const levelLabel = (level: number): string =>
+    level === 0 ? 'အုပ်စု ရွေးပါ' : 'ဆက်ရွေးပါ';
 
   const requiredVariables = useMemo(() => {
     if (!store || !selection) return [];
-    return selection.kind === 'group'
+    return selection.kind === 'all'
       ? requiredVariablesForGroup(store, selection.id)
       : requiredVariablesForFormula(store, selection.id);
   }, [store, selection]);
@@ -164,7 +274,7 @@ export default function PensionCalculatorScreen() {
   const selectionTitle =
     !store || !selection
       ? ''
-      : selection.kind === 'group'
+      : selection.kind === 'all'
         ? groupPath(store, selection.id)
         : (() => {
             const formula = formulaById(store, selection.id);
@@ -174,100 +284,12 @@ export default function PensionCalculatorScreen() {
   const selectionCount =
     !store || !selection
       ? 0
-      : selection.kind === 'group'
+      : selection.kind === 'all'
         ? subtreeFormulas(store, selection.id).length
         : 1;
 
-  const renderGroup = (group: GroupDef, depth: number): React.ReactNode => {
-    if (!store) return null;
-    const open = isExpanded(group.id);
-    const formulas = groupFormulas(store, group.id);
-    const children = childGroups(store, group.id);
-    const selected = selection?.kind === 'group' && selection.id === group.id;
-    const canUseGroup = formulas.length > 0;
-    return (
-      <View key={group.id} style={{ marginLeft: depth * 12 }}>
-        <View style={[styles.treeRow, selected && styles.treeRowSelected]}>
-          <TouchableOpacity
-            style={styles.treeMain}
-            onPress={() => toggleExpanded(group.id)}
-            accessibilityRole="button"
-            accessibilityLabel={`${group.name} အုပ်စု ${open ? 'ပိတ်ရန်' : 'ဖွင့်ရန်'}`}
-          >
-            <Ionicons
-              name={open ? 'chevron-down' : 'chevron-forward'}
-              size={20}
-              color="#1565C0"
-            />
-            <Ionicons name="folder-open-outline" size={20} color="#1565C0" />
-            <View style={styles.treeTextBox}>
-              <Text style={styles.treeGroupText} numberOfLines={2}>
-                {group.name}
-              </Text>
-              {formulas.length === 0 && children.length > 0 && (
-                <Text style={styles.treeSub}>အုပ်စုခွဲများ ဖွင့်ပြီး ရွေးပါ</Text>
-              )}
-            </View>
-          </TouchableOpacity>
-          {canUseGroup && (
-            <TouchableOpacity
-              style={styles.smallButton}
-              onPress={() => setSelection({ kind: 'group', id: group.id })}
-              accessibilityRole="button"
-              accessibilityLabel={`${group.name} အုပ်စုကို သုံးရန်`}
-            >
-              <Text style={styles.smallButtonText}>သုံးရန်</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        {open && (
-          <View>
-            {formulas.map((formula) => {
-              const formulaSelected =
-                selection?.kind === 'formula' && selection.id === formula.id;
-              return (
-                <View
-                  key={formula.id}
-                  style={[
-                    styles.treeRow,
-                    styles.treeFormulaRow,
-                    formulaSelected && styles.treeRowSelected,
-                  ]}
-                >
-                  <TouchableOpacity
-                    style={styles.treeMain}
-                    onPress={() => setSelection({ kind: 'formula', id: formula.id })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${formula.name} တွက်နည်း ရွေးရန်`}
-                  >
-                    <Ionicons name="calculator-outline" size={19} color="#455A64" />
-                    <View style={styles.treeTextBox}>
-                      <Text style={styles.treeFormulaText}>{formula.name}</Text>
-                      <Text style={styles.treeSub} numberOfLines={2}>
-                        {formulaText(store, formula.blocks)}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.smallButton}
-                    onPress={() => setSelection({ kind: 'formula', id: formula.id })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${formula.name} တွက်နည်းကို သုံးရန်`}
-                  >
-                    <Text style={styles.smallButtonText}>သုံးရန်</Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
-            {formulas.length === 0 && children.length === 0 && (
-              <Text style={styles.emptyGroupText}>တွက်နည်း မရှိသေးပါ</Text>
-            )}
-            {children.map((child) => renderGroup(child, depth + 1))}
-          </View>
-        )}
-      </View>
-    );
-  };
+  const openSheetLevel =
+    openLevel !== null && levels[openLevel] ? openLevel : null;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -295,24 +317,7 @@ export default function PensionCalculatorScreen() {
               <View style={styles.sectionIconBox}>
                 <Ionicons name="git-branch-outline" size={20} color="#1565C0" />
               </View>
-              <Text style={[styles.sectionTitle, styles.sectionTitleFlex]}>
-                အုပ်စုအလိုက် ရွေးရန်
-              </Text>
-              {store && store.groups.length > 0 && (
-                <TouchableOpacity
-                  style={styles.collapseAllButton}
-                  onPress={() =>
-                    setExpanded(
-                      Object.fromEntries(store.groups.map((group) => [group.id, false])),
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="အုပ်စုအားလုံး ပြန်စုရန်"
-                >
-                  <Ionicons name="contract-outline" size={18} color="#1565C0" />
-                  <Text style={styles.collapseAllText}>အားလုံးစုရန်</Text>
-                </TouchableOpacity>
-              )}
+              <Text style={styles.sectionTitle}>အုပ်စုအလိုက် ရွေးရန်</Text>
             </View>
             {!store ? (
               <Text style={styles.emptyText}>ဖွင့်နေပါသည်…</Text>
@@ -321,7 +326,45 @@ export default function PensionCalculatorScreen() {
                 တွက်နည်း မရှိသေးပါ။ ဆက်တင်ထဲက တွက်နည်းများမှာ အရင် ဖန်တီးပါ။
               </Text>
             ) : (
-              childGroups(store, null).map((group) => renderGroup(group, 0))
+              <View>
+                {levels.map((level, index) => {
+                  const chosen = choices[index];
+                  return (
+                    <View key={index}>
+                      <Text
+                        style={[
+                          styles.label,
+                          index === 0 ? styles.labelFirst : styles.labelSpaced,
+                        ]}
+                      >
+                        {levelLabel(index)}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.dropdownField}
+                        onPress={() => setOpenLevel(index)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${levelLabel(index)}${chosen ? `၊ ရွေးထားသည် ${choiceLabel(chosen)}` : ''}`}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownValue,
+                            !chosen && styles.dropdownPlaceholder,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {chosen ? choiceLabel(chosen) : 'ရွေးပါ'}
+                        </Text>
+                        <Ionicons name="chevron-down" size={22} color="#1565C0" />
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+                {deepestGroupEmpty && (
+                  <Text style={styles.emptyGroupText}>
+                    ဒီအုပ်စုမှာ တွက်နည်း မရှိသေးပါ။ အပေါ်က တခြားအုပ်စု ရွေးပါ။
+                  </Text>
+                )}
+              </View>
             )}
           </View>
           <View style={styles.card}>
@@ -333,7 +376,8 @@ export default function PensionCalculatorScreen() {
             </View>
             {!selection ? (
               <Text style={styles.emptyText}>
-                အပေါ်က အုပ်စု သို့မဟုတ် တွက်နည်းတစ်ခု အရင် ရွေးပါ။
+                အပေါ်က dropdown တွေမှာ အုပ်စုကို အဆင့်ဆင့် ရွေးပြီး
+                အားလုံး တွက်ရန် သို့မဟုတ် တွက်နည်းတစ်ခု ရွေးပါ။
               </Text>
             ) : (
               <View>
@@ -396,6 +440,64 @@ export default function PensionCalculatorScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Dropdown option list (bottom sheet) */}
+      <Modal
+        visible={openSheetLevel !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOpenLevel(null)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setOpenLevel(null)}>
+          <Pressable style={styles.sheet} onPress={() => undefined}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>
+              {openSheetLevel !== null ? levelLabel(openSheetLevel) : ''}
+            </Text>
+            <ScrollView
+              style={styles.sheetList}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {openSheetLevel !== null &&
+                levels[openSheetLevel].options.map((option) => {
+                  const selected = sameChoice(choices[openSheetLevel], option.choice);
+                  return (
+                    <TouchableOpacity
+                      key={`${option.choice.kind}-${option.choice.id}`}
+                      style={[styles.sheetOption, selected && styles.sheetOptionSelected]}
+                      onPress={() => chooseAtLevel(openSheetLevel, option.choice)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={option.label}
+                    >
+                      <Ionicons name={option.icon} size={20} color="#1565C0" />
+                      <View style={styles.sheetOptionTextBox}>
+                        <Text style={styles.sheetOptionText}>{option.label}</Text>
+                        {!!option.sub && (
+                          <Text style={styles.sheetOptionSub} numberOfLines={2}>
+                            {option.sub}
+                          </Text>
+                        )}
+                      </View>
+                      {selected && (
+                        <Ionicons name="checkmark" size={22} color="#1565C0" />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+            </ScrollView>
+            <TouchableOpacity
+              style={styles.sheetCancelButton}
+              onPress={() => setOpenLevel(null)}
+              accessibilityRole="button"
+              accessibilityLabel="ပိတ်ရန်"
+            >
+              <Text style={styles.sheetCancelText}>ပိတ်ရန်</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -449,51 +551,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionTitle: { color: '#263238', fontSize: 17, fontWeight: 'bold' },
-  sectionTitleFlex: { flex: 1 },
-  collapseAllButton: {
+  label: { color: '#37474F', fontSize: 15, fontWeight: 'bold' },
+  labelFirst: { marginBottom: 6 },
+  labelSpaced: { marginTop: 14, marginBottom: 6 },
+  dropdownField: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    minHeight: 48,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#1565C0',
-    borderRadius: 10,
-  },
-  collapseAllText: { color: '#1565C0', fontSize: 14, fontWeight: 'bold' },
-  treeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 52,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  treeRowSelected: { backgroundColor: '#E3F2FD' },
-  treeFormulaRow: { marginLeft: 24 },
-  treeMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
-    minHeight: 48,
-    paddingHorizontal: 6,
-  },
-  treeTextBox: { flex: 1 },
-  treeGroupText: { color: '#263238', fontSize: 16, fontWeight: 'bold' },
-  treeFormulaText: { color: '#263238', fontSize: 15 },
-  treeSub: { color: '#607D8B', fontSize: 13, lineHeight: 18 },
-  smallButton: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: '#1565C0',
     borderRadius: 10,
-    marginLeft: 6,
+    paddingHorizontal: 12,
+    minHeight: 52,
+    backgroundColor: '#FFFFFF',
   },
-  smallButtonText: { color: '#1565C0', fontSize: 14, fontWeight: 'bold' },
+  dropdownValue: { flex: 1, color: '#263238', fontSize: 16, fontWeight: 'bold' },
+  dropdownPlaceholder: { color: '#90A4AE', fontWeight: 'normal' },
   emptyText: { color: '#607D8B', fontSize: 14, lineHeight: 20 },
-  emptyGroupText: { color: '#90A4AE', fontSize: 14, marginLeft: 36, paddingVertical: 8 },
+  emptyGroupText: { color: '#90A4AE', fontSize: 14, lineHeight: 20, marginTop: 12 },
   selectedBox: {
     backgroundColor: '#E3F2FD',
     borderRadius: 12,
@@ -503,8 +579,6 @@ const styles = StyleSheet.create({
   selectedLabel: { color: '#1565C0', fontSize: 14, fontWeight: 'bold' },
   selectedTitle: { color: '#263238', fontSize: 16, fontWeight: 'bold', marginTop: 2 },
   selectedSub: { color: '#455A64', fontSize: 14, marginTop: 2 },
-  label: { color: '#37474F', fontSize: 15, fontWeight: 'bold' },
-  labelSpaced: { marginTop: 14, marginBottom: 6 },
   input: {
     borderWidth: 1,
     borderColor: '#B0BEC5',
@@ -545,4 +619,56 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     textAlign: 'right',
   },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 20,
+    maxHeight: '80%',
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 44,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#CFD8DC',
+    marginBottom: 12,
+  },
+  sheetTitle: {
+    color: '#263238',
+    fontSize: 17,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  sheetList: { flexGrow: 0 },
+  sheetOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 56,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  sheetOptionSelected: { backgroundColor: '#E3F2FD' },
+  sheetOptionTextBox: { flex: 1 },
+  sheetOptionText: { color: '#263238', fontSize: 16, fontWeight: 'bold' },
+  sheetOptionSub: { color: '#607D8B', fontSize: 13, lineHeight: 18, marginTop: 2 },
+  sheetCancelButton: {
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#1565C0',
+    borderRadius: 10,
+    marginTop: 12,
+  },
+  sheetCancelText: { color: '#1565C0', fontSize: 15, fontWeight: 'bold' },
 });
